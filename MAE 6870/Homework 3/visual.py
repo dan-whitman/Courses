@@ -89,7 +89,7 @@ def VisualConstraintError(errors: list, idx: int, tag: str) -> plt.Figure:
     ax.plot(t, real_error, linestyle='--', label=fr'Real')
     ax.legend(loc='best')
     ax.set_xlabel(r'Experiment time $t$ $(s)$')
-    ax.set_ylabel(r'Square Error $(m)$')
+    ax.set_ylabel(r'Constraint Error $(m)$')
 
     # return figure
     return fig_error

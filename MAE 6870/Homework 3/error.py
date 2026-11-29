@@ -9,7 +9,6 @@ from utils import GraphAdjacency
 ##### ERROR DISTANCE CONSTRAINT FUNCTION (inputs distance matrix and agent positions and returns error)
 def ErrorDistanceConstraint(W: np.ndarray, poses: np.ndarray) -> float:
     # finding number of graph edges and nodes
-    # finding number graph nodes
     N, _ = np.shape(W)
     A = GraphAdjacency(W=W) # gives 1 where there is an edge between nodes
     E = int(np.sum(A) / 2) # sum all 1s and divide by 2 for double counting
