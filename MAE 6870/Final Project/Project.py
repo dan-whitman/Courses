@@ -4,7 +4,7 @@ import numpy as np
 
 ##### SELF-DEFINED IMPORTS
 import inputs.config as config
-from utils.graph import GraphRigidity
+from utils.graph import GraphRigidity, GraphAugRigidity
 from utils.simulate import SimRun
 
 ##### SCRIPT INITIALIZATION FUNCTION (initializes directories and parses args)
@@ -46,12 +46,13 @@ if __name__ == '__main__':
 
     # asserting simulation values
     if config.args.dim == 2: # use all 2D values
-        comms_r = config.comms_2d_r # rigid communication
-        comms_n = config.comms_2d_n # nonrigid communication
+        comms_r = config.comms_2d_r # globally rigid communication
+        comms_n = config.comms_2d_n # minimally communication
         positions = config.positions_2d
         initial_poses = config.initial_poses_2d
         rotate_idx = config.position_rotate_indices_2d
         hold_idx = config.position_hold_indices_2d
+        augments = config.z_additions_2d
     else: # use all 3D values
         comms_r = config.comms_3d_r # rigid communication
         comms_n = config.comms_3d_n # nonrigid communication
@@ -59,10 +60,13 @@ if __name__ == '__main__':
         initial_poses = config.initial_poses_3d
         rotate_idx = config.position_rotate_indices_3d
         hold_idx = config.position_hold_indices_3d
+        augments = config.z_additions_3d
 
     # finding communication graph properties
     R_r, rank_r = GraphRigidity(comms=comms_r, positions=positions) # graph rigidity and rank
     R_n, rank_n = GraphRigidity(comms=comms_n, positions=positions) # graph rigidity and rank
+    Ra_r, ranka_r = GraphAugRigidity(comms=comms_r, positions=positions, augments=augments) # augmented rigidity and rank
+    Ra_n, ranka_n = GraphAugRigidity(comms=comms_n, positions=positions, augments=augments) # augmented rigidity and rank
 
     # simulate the system
     t_log_r, poses_log_r = SimRun(comms=comms_r, positions=positions, initial_poses=initial_poses, rotate_idx=rotate_idx, hold_idx=hold_idx)
@@ -76,12 +80,20 @@ if __name__ == '__main__':
 
     # printing information
     print(f'\n=====PRINTING INFORMATION=====')
-    print(f'Problem dimension: {config.args.dim}')
-    print('\n=====Rigid formation:')
-    print(f'Rigidity shape = {np.shape(R_r)}, nodes (N) = {len(comms_r)}')
-    print(f'Rigidity rank = {rank_r}, 2N-3 = {2 * len(comms_r) - 3}, 3N-6 = {3 * len(comms_r) - 6}')
-    print('\n=====Nonrigid formation:')
-    print(f'Rigidity shape = {np.shape(R_n)}, nodes (N) = {len(comms_n)}')
-    print(f'Rigidity rank = {rank_n}, 2N-3 = {2 * len(comms_n) - 3}, 3N-6 = {3 * len(comms_n) - 6}')
+
+    print(f'Problem dimension (d) = {config.args.dim}')
+    print(f'Nodes (N) = {len(comms_r)}')
+    print(f'2N-3 = {2 * len(comms_r) - 3}, 3N-6 = {3 * len(comms_r) - 6}, 4N-10 = {4 * len(comms_r) - 10}')
+
+    if config.args.dim == 3: print('\n=====Rigid formation:')
+    else: print(f'\n=====Globally rigid formation:')
+    print(f'Rigidity shape = {np.shape(R_r)}, rank = {rank_r}')
+    print(f'Augmented rigidity shape = {np.shape(Ra_r)}, rank = {ranka_r}')
+
+    if config.args.dim == 3: print('\n=====Nonrigid formation:')
+    else: print(f'\n=====Minimally rigid formation:')
+    print(f'Rigidity shape = {np.shape(R_n)}, rank = {rank_n}')
+    print(f'Augmented rigidity shape = {np.shape(Ra_n)}, rank = {ranka_n}')
+    
     print()
     

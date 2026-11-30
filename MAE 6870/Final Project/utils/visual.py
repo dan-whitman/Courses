@@ -20,10 +20,12 @@ def VisualTrajectory(poses: np.ndarray, plane: str, rigid_arg: str,  idx: int) -
     else: plot_idx = [0, 2, 'x', 'z']
 
     if rigid_arg == 'r':
-        rigid_tag = 'Rigid'
+        if config.args.dim == 3: rigid_tag = 'Rigid'
+        else: rigid_tag = 'Globally rigid'
         line_tag = '-'
     else: 
-        rigid_tag = 'Nonrigid'
+        if config.args.dim == 3: rigid_tag = 'Nonrigid'
+        else: rigid_tag = 'Minimally rigid'
         line_tag = '--'
 
     # plot parameters
@@ -64,10 +66,12 @@ def VisualConstraintError(time: np.ndarray, errors: np.ndarray, rigid_arg: str, 
     assert len(errors) == 1 or len(errors) == 2, 'Invalid errors! Should be list of [error, ...] (one or two elements for comparison)'
 
     if rigid_arg == 'r':
-        rigid_tag = 'Rigid'
+        if config.args.dim == 3: rigid_tag = 'Rigid'
+        else: rigid_tag = 'Globally rigid'
         line_tag = '-'
     else: 
-        rigid_tag = 'Nonrigid'
+        if config.args.dim == 3: rigid_tag = 'Nonrigid'
+        else: rigid_tag = 'Minimally rigid'
         line_tag = '--'
 
     if len(errors) == 2: rigid_tag = ''
@@ -82,8 +86,12 @@ def VisualConstraintError(time: np.ndarray, errors: np.ndarray, rigid_arg: str, 
     if len(errors) == 1:
         ax.plot(time, errors[0], linestyle=line_tag)
     else:
-        ax.plot(time, errors[0], linestyle='-', label='Rigid')
-        ax.plot(time, errors[1], linestyle='--', label='Nonrigid')
+        if config.args.dim == 3: 
+            ax.plot(time, errors[0], linestyle='-', label='Rigid')
+            ax.plot(time, errors[1], linestyle='--', label='Nonrigid')
+        else:
+            ax.plot(time, errors[0], linestyle='-', label='Globally rigid')
+            ax.plot(time, errors[1], linestyle='--', label='Minimally rigid')
 
     ax.grid()
     ax.set_xlabel(fr'Simulation time $t$ ($s$)')
@@ -102,11 +110,13 @@ def VisualFormation(poses: np.ndarray, step: int, W: np.ndarray, rigid_arg: str,
     assert step < np.shape(poses)[2] and step >= -1, 'Chosen step is not within simulation bounds!'
 
     if rigid_arg == 'r':
-        rigid_tag = 'Rigid'
+        if config.args.dim == 3: rigid_tag = 'Rigid'
+        else: rigid_tag = 'Globally rigid'
         line_tag = '-'
         color_tag = '#1f77b4'
     else: 
-        rigid_tag = 'Nonrigid'
+        if config.args.dim == 3: rigid_tag = 'Nonrigid'
+        else: rigid_tag = 'Minimally rigid'
         line_tag = '--'
         color_tag = '#ff7f0e'
 

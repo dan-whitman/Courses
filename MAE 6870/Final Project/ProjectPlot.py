@@ -15,8 +15,8 @@ if __name__ == '__main__':
 
     # asserting plotting values
     if config.args.dim == 2: # use all 2D values
-        comms_r = config.comms_2d_r # rigid communication
-        comms_n = config.comms_2d_n # nonrigid communication
+        comms_r = config.comms_2d_r # globally rigid communication
+        comms_n = config.comms_2d_n # minimally rigid communication
         positions = config.positions_2d
     else: # use all 3D values
         comms_r = config.comms_3d_r # rigid communication

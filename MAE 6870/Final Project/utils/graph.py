@@ -79,3 +79,13 @@ def GraphRigidity(comms: tuple, positions: np.ndarray) -> tuple[np.ndarray, floa
 
     # return results
     return R, rank
+
+##### AUGMENTED RIGIDTY GRAPH FUNCTION (inputs communication list and desired augmented positions and returns rigidty matrix)
+def GraphAugRigidity(comms: tuple, positions: np.ndarray, augments: np.ndarray) -> tuple[np.ndarray, float]:
+    print(f'\n=====CREATING AUGMENTED RIGIDITY MATRIX=====')
+
+    # augmenting the positions with higher dimensional offsets
+    aug_positions = np.column_stack((positions, augments)) # add higher dimension to positions
+
+    # computing augmented rigidity
+    return GraphRigidity(comms=comms, positions=aug_positions)
