@@ -33,23 +33,44 @@ def ScriptInit() -> None:
     for DIR in config.ALL_DIR: # for each directory
         DIR.mkdir(parents=True, exist_ok=True) # create if doesn't exist
 
+    # parsing arguments
+    config.args = config.argparser.parse_args()
+
+    # enforcing arguments
+    assert config.args.dim == 2 or config.args.dim == 3, 'Must use 2D or 3D formation! Fix script arguments to -d 2 or -d 3.'
+    assert config.args.rigid == 'r' or config.args.rigid == 'n', 'Invalid rigidity argument! Fix script arguments to -r \'r\' or -r \'n\'.'
+
 ##### MAIN SCRIPT (runs the simulation)
 if __name__ == '__main__':
     ScriptInit() # initialize the script
 
+    # asserting simulation values
+    if config.args.dim == 2: # use all 2D values
+        if config.args.rigid == 'r': comms = config.comms_2d_r # use rigid communication
+        else: comms = config.comms_2d_n # use nonrigid communication
+        positions = config.positions_2d
+        initial_poses = config.initial_poses_2d
+        position_idx = config.position_control_indices_2d
+    else: # use all 3D values
+        if config.args.rigid == 'r': comms = config.comms_3d_r # use rigid communication
+        else: comms = config.comms_3d_n # use nonrigid communication
+        positions = config.positions_3d
+        initial_poses = config.initial_poses_3d
+        position_idx = config.position_control_indices_3d
+
     # finding communication graph properties
-    R, rank = GraphRigidity(comms=config.comms, positions=config.positions) # graph rigidity and rank
+    R, rank = GraphRigidity(comms=comms, positions=positions) # graph rigidity and rank
 
     # simulate the system
-    SimRun(comms=config.comms, positions=config.positions, initial_poses=config.initial_poses)
+    SimRun(comms=comms, positions=positions, initial_poses=initial_poses, position_idx=position_idx)
 
     # exporting data
-    np.save(str(config.DAT_DIR / config.t_log_name), config.t_log) # time data
-    np.save(str(config.DAT_DIR / config.poses_log_name), config.poses_log) # pose data
+    np.save(str(config.DAT_DIR / 't_log.npy'), config.t_log) # time data
+    np.save(str(config.DAT_DIR / f'poses_{config.args.dim}d_{config.args.rigid}_log.npy'), config.poses_log) # pose data
 
     # printing information
     print(f'\n=====PRINTING INFORMATION=====')
-    print(f'\nRigidity shape = {np.shape(R)}, nodes (N) = {len(config.comms)}')
-    print(f'Rigidity rank = {rank}, 2N-3 = {2 * len(config.comms) - 3}, 3N-6 = {3 * len(config.comms) - 6}')
+    print(f'\nRigidity shape = {np.shape(R)}, nodes (N) = {len(comms)}')
+    print(f'Rigidity rank = {rank}, 2N-3 = {2 * len(comms) - 3}, 3N-6 = {3 * len(comms) - 6}')
     print()
     

@@ -1,12 +1,12 @@
 ##### IMPORTS
 import numpy as np
 import matplotlib.pyplot as plt
-import matplotlib.patches as patches
 
 ##### SELF-DEFINED IMPORTS
+import inputs.config as config
 
 ##### 2D TRAJECTORY VISUALIZATION (visualizes trajectories projected into desired plane)
-def VisualTrajectory(poses: np.ndarray, plane: str, idx: int) -> plt.Figure:
+def VisualTrajectory(poses: np.ndarray, plane: str, rigid_arg: str,  idx: int) -> plt.Figure:
     print(f'\n=====PLOTTING TRAJECTORIES=====')
 
     # input validation and parsing
@@ -19,31 +19,35 @@ def VisualTrajectory(poses: np.ndarray, plane: str, idx: int) -> plt.Figure:
     elif plane == 'yz': plot_idx = [1, 2, 'y', 'z']
     else: plot_idx = [0, 2, 'x', 'z']
 
+    if rigid_arg == 'r':
+        rigid_tag = 'Rigid'
+        line_tag = '-'
+    else: 
+        rigid_tag = 'Nonrigid'
+        line_tag = '--'
+
     # plot parameters
     N, _, _ = np.shape(poses) # number of trajectories
 
     x_min = np.min(poses[:,plot_idx[0],:]) - 0.5 # minimum x to plot
     x_max = np.max(poses[:,plot_idx[0],:]) + 0.5 # maximum x to plot
     y_min = np.min(poses[:,plot_idx[1],:]) - 0.5 # minimum y to plot
-    y_max = np.max(poses[:,plot_idx[1],:]) + 0.5 # maximum y to ploy
+    y_max = np.max(poses[:,plot_idx[1],:]) + 0.5 # maximum y to plot
 
     # creating figure
     fig = plt.figure(f'Trajectories {plane} Plane {idx}', figsize=(16, 9))
-    fig.suptitle(fr'Robot Trajectories in ${plane}$-plane')
+    fig.suptitle(fr'Robot Trajectories in ${plane}$-plane{'\n'}{config.args.dim}-dimensional Formation, {rigid_tag}')
 
     # plotting data
     ax = fig.add_subplot(1, 1, 1)
 
     for robot_idx in range(N): # for each robot
-        ax.plot(poses[robot_idx,plot_idx[0],:], poses[robot_idx,plot_idx[1],:], linestyle='-', label=fr'Robot {robot_idx}') # plot trajectory
-        final_pos = plt.Circle( # mark final location
-            (poses[robot_idx,plot_idx[0],-1], poses[robot_idx,plot_idx[1],-1]), radius=0.05, fill=False, edgecolor='#000000', linewidth=1
-        )
-        ax.add_patch(final_pos)
+        ax.plot(poses[robot_idx,plot_idx[0],:], poses[robot_idx,plot_idx[1],:], linestyle=line_tag, label=fr'Robot {robot_idx}') # plot trajectory
+        ax.scatter(poses[robot_idx,plot_idx[0],-1], poses[robot_idx,plot_idx[1],-1], s=200, facecolors='none', edgecolors='#000000', linewidths=1)
 
     ax.grid()
-    ax.set_xlabel(fr'{plot_idx[2]}-coordinate ($m$)')
-    ax.set_ylabel(fr'{plot_idx[3]}-coordinate ($m$)')
+    ax.set_xlabel(fr'${plot_idx[2]}$-coordinate ($m$)')
+    ax.set_ylabel(fr'${plot_idx[3]}$-coordinate ($m$)')
     ax.set_xlim(x_min, x_max)
     ax.set_ylim(y_min, y_max)
     ax.set_aspect('equal')
@@ -53,21 +57,104 @@ def VisualTrajectory(poses: np.ndarray, plane: str, idx: int) -> plt.Figure:
     return fig
 
 ##### DISTANCE CONSTRAINT ERROR VISUALIZATION (plots distance constraint error)
-def VisualConstraintError(time: np.ndarray, error: np.ndarray, idx: int) -> plt.Figure:
+def VisualConstraintError(time: np.ndarray, errors: np.ndarray, rigid_arg: str, idx: int) -> plt.Figure:
     print(f'\n=====PLOTTING DISTANCE CONSTRAINT ERROR=====')
 
+    # input validation and parsing
+    assert len(errors) == 1 or len(errors) == 2, 'Invalid errors! Should be list of [error, ...] (one or two elements for comparison)'
+
+    if rigid_arg == 'r':
+        rigid_tag = 'Rigid'
+        line_tag = '-'
+    else: 
+        rigid_tag = 'Nonrigid'
+        line_tag = '--'
+
+    if len(errors) == 2: rigid_tag = ''
+
     # creating figure
-    fig = plt.figure(f'Distance Constraint Error {idx}', figsize=(16, 9))
-    fig.suptitle(fr'Formation Distance Constraint Error')
+    fig = plt.figure(f'Distance Constraint Error {config.args.dim}D {idx}', figsize=(16, 9))
+    fig.suptitle(fr'Formation Distance Constraint Error{'\n'}{config.args.dim}-dimensional Formation, {rigid_tag}')
 
     # plotting data
     ax = fig.add_subplot(1, 1, 1)
 
-    ax.plot(time, error, linestyle='-')
+    if len(errors) == 1:
+        ax.plot(time, errors[0], linestyle=line_tag)
+    else:
+        ax.plot(time, errors[0], linestyle='-', label='Rigid')
+        ax.plot(time, errors[1], linestyle='--', label='Nonrigid')
 
     ax.grid()
     ax.set_xlabel(fr'Simulation time $t$ ($s$)')
     ax.set_ylabel(fr'Constraint Error ($m$)')
+    if len(errors) == 2: ax.legend(loc='best')
+
+    # return figure
+    return fig
+
+##### FORMATION GRAPH VISUALIZATION (plots formation at given simulation step with graph edges)
+def VisualFormation(poses: np.ndarray, step: int, W: np.ndarray, rigid_arg: str, idx: int) -> plt.Figure:
+    print(f'\n=====PLOTTING FORMATION=====')
+
+    # input validation
+    assert np.shape(poses)[1] == 2 or np.shape(poses)[1] == 3, 'Poses are not 2D or 3D!'
+    assert step < np.shape(poses)[2] and step >= -1, 'Chosen step is not within simulation bounds!'
+
+    if rigid_arg == 'r':
+        rigid_tag = 'Rigid'
+        line_tag = '-'
+        color_tag = '#1f77b4'
+    else: 
+        rigid_tag = 'Nonrigid'
+        line_tag = '--'
+        color_tag = '#ff7f0e'
+
+    # plot parameters
+    N, dims, _ = np.shape(poses)
+
+    x_min = np.min(poses[:,0,:]) - 0.5 # minimum x to plot
+    x_max = np.max(poses[:,0,:]) + 0.5 # maximum x to plot
+    y_min = np.min(poses[:,1,:]) - 0.5 # minimum y to plot
+    y_max = np.max(poses[:,1,:]) + 0.5 # maximum y to plot
+    if dims == 3:
+        z_min = np.min(poses[:,2,:]) - 0.5 # minimum z to plot
+        z_max = np.max(poses[:,2,:]) + 0.5 # maximum z to plot
+
+    if step == -1: plot_time = config.sim_iterations * config.sim_time_step
+    else: plot_time = step * config.sim_time_step
+
+    # creating figure
+    fig = plt.figure(f'Formation Step {step} {idx}', figsize=(16, 9))
+    fig.suptitle(fr'Robot Formation with Graph Edges{'\n'}{config.args.dim}-dimensional Formation, {rigid_tag}, $t = {plot_time} s$')
+
+    # plotting data
+    if dims == 2: ax = fig.add_subplot(1, 1, 1) # for 2d plotting
+    else: ax = fig.add_subplot(1, 1, 1, projection='3d') # for 3d plotting
+
+    for robot_idx in range(N): # for each robot
+        for neighbor_idx in range(robot_idx + 1, N): # for each neighbor
+            if W[robot_idx,neighbor_idx] != 0: # if there is an edge
+                if dims == 2:
+                    ax.plot(
+                        (poses[robot_idx,0,step], poses[neighbor_idx,0,step]), (poses[robot_idx,1,step], poses[neighbor_idx,1,step]), linestyle=line_tag, color=color_tag
+                    )
+                else:
+                    ax.plot(
+                        (poses[robot_idx,0,step], poses[neighbor_idx,0,step]), (poses[robot_idx,1,step], poses[neighbor_idx,1,step]), (poses[robot_idx,2,step], poses[neighbor_idx,2,step]), linestyle=line_tag, color=color_tag
+                    )
+        if dims == 2: ax.scatter(poses[robot_idx,0,step], poses[robot_idx,1,step], s=200, facecolors='none', edgecolors='#000000', linewidths=1)
+        else: ax.scatter(poses[robot_idx,0,step], poses[robot_idx,1,step], poses[robot_idx,2,step], s=200, facecolors='none', edgecolors='#000000', linewidths=1)
+
+    ax.grid()
+    ax.set_xlabel(fr'$x$-coordinate ($m$)')
+    ax.set_ylabel(fr'$y$-coordinate ($m$)')
+    ax.set_xlim(x_min, x_max)
+    ax.set_ylim(y_min, y_max)
+    if dims == 3:
+        ax.set_zlabel(fr'$z$-coordinate ($m$)')
+        ax.set_zlim(z_min, z_max)
+    ax.set_aspect('equal')
 
     # return figure
     return fig

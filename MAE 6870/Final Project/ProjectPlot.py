@@ -7,38 +7,69 @@ import inputs.config as config
 from Project import ScriptInit
 from utils.graph import GraphWeight
 from utils.error import ErrorDistanceConstraint
-from utils.visual import VisualTrajectory, VisualConstraintError
+from utils.visual import VisualTrajectory, VisualConstraintError, VisualFormation
 
 ##### MAIN SCRIPT (plots the simulation data)
 if __name__ == '__main__':
     ScriptInit() # initialize the script with arguments
 
+    # asserting plotting values
+    if config.args.dim == 2: # use all 2D values
+        comms_r = config.comms_2d_r # rigid communication
+        comms_n = config.comms_2d_n # nonrigid communication
+        positions = config.positions_2d
+    else: # use all 3D values
+        comms_r = config.comms_3d_r # rigid communication
+        comms_n = config.comms_3d_n # nonrigid communication
+        positions = config.positions_3d
+
     # loading data
-    t = np.load(str(config.DAT_DIR / config.t_log_name)) # stored time data
-    poses = np.load(str(config.DAT_DIR / config.poses_log_name)) # stored pose data
+    t = np.load(str(config.DAT_DIR / 't_log.npy')) # stored time data
+    poses_r = np.load(str(config.DAT_DIR / f'poses_{config.args.dim}d_r_log.npy')) # stored pose data
+    poses_n = np.load(str(config.DAT_DIR / f'poses_{config.args.dim}d_n_log.npy')) # stored pose data
 
     # finding simulation parameters
-    W = GraphWeight(comms=config.comms, positions=config.positions) # distance constraint weight matrix
+    W_r = GraphWeight(comms=comms_r, positions=positions)
+    W_n = GraphWeight(comms=comms_n, positions=positions)
 
     # calculating errors and metrics
-    distance_constraint_error = np.array([]) # empty array
+    distance_constraint_error_r = np.array([]) # empty array
+    distance_constraint_error_n = np.array([]) # empty array
 
-    N, _, steps = np.shape(poses) # finding number of robots and simulation steps
+    N, _, steps = np.shape(poses_r) # finding number of robots and simulation steps
     for step in range(steps): # for each simulation step
-        distance_constraint_error = np.append(distance_constraint_error, ErrorDistanceConstraint(poses=poses[:,:,step], W=W)) # find distance constraint error
+        distance_constraint_error_r = np.append(distance_constraint_error_r, ErrorDistanceConstraint(poses=poses_r[:,:,step], W=W_r)) # find distance constraint error
+        distance_constraint_error_n = np.append(distance_constraint_error_n, ErrorDistanceConstraint(poses=poses_n[:,:,step], W=W_n)) # find distance constraint error
 
     # creating error plots
-    fig_constraint_error = VisualConstraintError(time=t, error=distance_constraint_error, idx=0)
+    fig_constraint_error = VisualConstraintError(time=t, errors=[distance_constraint_error_r, distance_constraint_error_n], rigid_arg='', idx=0)
 
     # creating metric plots
 
     # creating trajectory plots
-    fig_xy_traj = VisualTrajectory(poses=poses, plane='xy', idx=0)
+    fig_xy_traj_r = VisualTrajectory(poses=poses_r, plane='xy', rigid_arg='r', idx=0)
+    fig_xy_traj_n = VisualTrajectory(poses=poses_r, plane='xy', rigid_arg='n', idx=1)
+
+    # creating formation plots
+    fig_formation_start_r = VisualFormation(poses=poses_r, step=0, W=W_r, rigid_arg='r', idx=0)
+    fig_formation_mid_r = VisualFormation(poses=poses_r, step=1250, W=W_r, rigid_arg='r', idx=0)
+    fig_formation_end_r = VisualFormation(poses=poses_r, step=-1, W=W_r, rigid_arg='r', idx=0)
+    fig_formation_start_n = VisualFormation(poses=poses_n, step=0, W=W_n, rigid_arg='n', idx=1)
+    fig_formation_mid_n = VisualFormation(poses=poses_n, step=1250, W=W_n, rigid_arg='n', idx=1)
+    fig_formation_end_n = VisualFormation(poses=poses_n, step=-1, W=W_n, rigid_arg='n', idx=1)
 
     # saving figures
-    fig_constraint_error.savefig(str(config.FIG_DIR / 'constraint-error'), dpi=300, bbox_inches='tight')
+    fig_constraint_error.savefig(str(config.FIG_DIR / f'constraint_error_{config.args.dim}d'), dpi=300, bbox_inches='tight')
 
-    fig_xy_traj.savefig(str(config.FIG_DIR / 'xy-trajectory'), dpi=300, bbox_inches='tight')
+    fig_xy_traj_r.savefig(str(config.FIG_DIR / f'xy_trajectory_{config.args.dim}d_r'), dpi=300, bbox_inches='tight')
+    fig_xy_traj_n.savefig(str(config.FIG_DIR / f'xy_trajectory_{config.args.dim}d_n'), dpi=300, bbox_inches='tight')
+
+    fig_formation_start_r.savefig(str(config.FIG_DIR / f'formation_start_{config.args.dim}d_r'), dpi=300, bbox_inches='tight')
+    fig_formation_mid_r.savefig(str(config.FIG_DIR / f'formation_mid_{config.args.dim}d_r'), dpi=300, bbox_inches='tight')
+    fig_formation_end_r.savefig(str(config.FIG_DIR / f'formation_end_{config.args.dim}d_r'), dpi=300, bbox_inches='tight')
+    fig_formation_start_n.savefig(str(config.FIG_DIR / f'formation_start_{config.args.dim}d_n'), dpi=300, bbox_inches='tight')
+    fig_formation_mid_n.savefig(str(config.FIG_DIR / f'formation_mid_{config.args.dim}d_n'), dpi=300, bbox_inches='tight')
+    fig_formation_end_n.savefig(str(config.FIG_DIR / f'formation_end_{config.args.dim}d_n'), dpi=300, bbox_inches='tight')
 
     # showing results
     plt.show()
