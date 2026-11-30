@@ -38,7 +38,7 @@ def ScriptInit() -> None:
 
     # enforcing arguments
     assert config.args.dim == 2 or config.args.dim == 3, 'Must use 2D or 3D formation! Fix script arguments to -d 2 or -d 3.'
-    assert config.args.rigid == 'r' or config.args.rigid == 'n', 'Invalid rigidity argument! Fix script arguments to -r \'r\' or -r \'n\'.'
+    assert np.sum(config.control_gains) == 1.0, 'Control gains invalid! Ensure they sum to 1.0.'
 
 ##### MAIN SCRIPT (runs the simulation)
 if __name__ == '__main__':
@@ -46,31 +46,42 @@ if __name__ == '__main__':
 
     # asserting simulation values
     if config.args.dim == 2: # use all 2D values
-        if config.args.rigid == 'r': comms = config.comms_2d_r # use rigid communication
-        else: comms = config.comms_2d_n # use nonrigid communication
+        comms_r = config.comms_2d_r # rigid communication
+        comms_n = config.comms_2d_n # nonrigid communication
         positions = config.positions_2d
         initial_poses = config.initial_poses_2d
-        position_idx = config.position_control_indices_2d
+        rotate_idx = config.position_rotate_indices_2d
+        hold_idx = config.position_hold_indices_2d
     else: # use all 3D values
-        if config.args.rigid == 'r': comms = config.comms_3d_r # use rigid communication
-        else: comms = config.comms_3d_n # use nonrigid communication
+        comms_r = config.comms_3d_r # rigid communication
+        comms_n = config.comms_3d_n # nonrigid communication
         positions = config.positions_3d
         initial_poses = config.initial_poses_3d
-        position_idx = config.position_control_indices_3d
+        rotate_idx = config.position_rotate_indices_3d
+        hold_idx = config.position_hold_indices_3d
 
     # finding communication graph properties
-    R, rank = GraphRigidity(comms=comms, positions=positions) # graph rigidity and rank
+    R_r, rank_r = GraphRigidity(comms=comms_r, positions=positions) # graph rigidity and rank
+    R_n, rank_n = GraphRigidity(comms=comms_n, positions=positions) # graph rigidity and rank
 
     # simulate the system
-    SimRun(comms=comms, positions=positions, initial_poses=initial_poses, position_idx=position_idx)
+    t_log_r, poses_log_r = SimRun(comms=comms_r, positions=positions, initial_poses=initial_poses, rotate_idx=rotate_idx, hold_idx=hold_idx)
+    t_log_n, poses_log_n = SimRun(comms=comms_n, positions=positions, initial_poses=initial_poses, rotate_idx=rotate_idx, hold_idx=hold_idx)
 
     # exporting data
-    np.save(str(config.DAT_DIR / 't_log.npy'), config.t_log) # time data
-    np.save(str(config.DAT_DIR / f'poses_{config.args.dim}d_{config.args.rigid}_log.npy'), config.poses_log) # pose data
+    np.save(str(config.DAT_DIR / 't_log.npy'), t_log_r) # time data
+    # np.save(str(config.DAT_DIR / 't_log.npy'), t_log_n) # time data
+    np.save(str(config.DAT_DIR / f'poses_{config.args.dim}d_r_log.npy'), poses_log_r) # pose data
+    np.save(str(config.DAT_DIR / f'poses_{config.args.dim}d_n_log.npy'), poses_log_n) # pose data
 
     # printing information
     print(f'\n=====PRINTING INFORMATION=====')
-    print(f'\nRigidity shape = {np.shape(R)}, nodes (N) = {len(comms)}')
-    print(f'Rigidity rank = {rank}, 2N-3 = {2 * len(comms) - 3}, 3N-6 = {3 * len(comms) - 6}')
+    print(f'Problem dimension: {config.args.dim}')
+    print('\n=====Rigid formation:')
+    print(f'Rigidity shape = {np.shape(R_r)}, nodes (N) = {len(comms_r)}')
+    print(f'Rigidity rank = {rank_r}, 2N-3 = {2 * len(comms_r) - 3}, 3N-6 = {3 * len(comms_r) - 6}')
+    print('\n=====Nonrigid formation:')
+    print(f'Rigidity shape = {np.shape(R_n)}, nodes (N) = {len(comms_n)}')
+    print(f'Rigidity rank = {rank_n}, 2N-3 = {2 * len(comms_n) - 3}, 3N-6 = {3 * len(comms_n) - 6}')
     print()
     

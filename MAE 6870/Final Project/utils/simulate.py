@@ -7,24 +7,33 @@ from utils.graph import GraphWeight
 from utils.control import ControlSITotal
 
 ##### SIMULATION DESIRED POSITION FUNCTIONS (returns desired positions for given time step)
-def SimPositions(positions: np.ndarray, position_idx: tuple, step: int) -> np.ndarray:
+def SimPositions(positions: np.ndarray, rotate_idx: tuple, hold_idx: tuple, step: int) -> np.ndarray:
     # print(f'\n=====FINDING DESIRED POSITIONS=====')
 
-    # find desired positions
+    # input validation
+    assert set(rotate_idx).isdisjoint(hold_idx), 'Overlapping position control indices! Check config tuples.'
+
+    # initialize positions array
+    N, _ = np.shape(positions) # number of agents
     desired_positions = [] # initially empty
-    for idx in position_idx: # for each position control index
-        if idx == 0: # if the base agent
-            pos = np.copy(positions[idx, :]) # use desired position
-        else: # if other agent (top)
-            pos = np.copy(positions[idx, :])
-            pos[-1] -= config.flex_range / 2 * (1 - np.cos(2 * np.pi / config.flex_period * step * config.sim_time_step))
+
+    # parse through indices indices
+    for idx in range(N): # for each position rotation index
+        pos = np.copy(positions[idx,:])
+        if idx in rotate_idx: # if rotating agent
+            ang = config.flex_angle / 2 * (1 - np.cos(2 * np.pi / config.flex_period * step * config.sim_time_step))
+            pos[:2] = np.array([[np.cos(ang), -np.sin(ang)], [np.sin(ang), np.cos(ang)]]) @ pos[:2] # rotate the banana about z axis hinge
+        
+        elif idx in hold_idx: # if holding agent
+            pass
+
         desired_positions.append(pos)
 
-    # return final desired position array
+    # return final array
     return np.array(desired_positions)
 
-##### SIMULATION RUN FUNCTION (runs the simulation for given communication network, desired positions, and initial poses)
-def SimRun(comms: tuple, positions: np.ndarray, initial_poses: np.ndarray, position_idx: tuple) -> None:
+##### SIMULATION RUN FUNCTION (runs the simulation for given communication network, desired positions, and initial poses, returns logs)
+def SimRun(comms: tuple, positions: np.ndarray, initial_poses: np.ndarray, rotate_idx: tuple, hold_idx: tuple) -> tuple[np.ndarray, np.ndarray]:
     print(f'\n=====RUNNING SIMULATION=====')
 
     # calculating simulation properties
@@ -32,27 +41,30 @@ def SimRun(comms: tuple, positions: np.ndarray, initial_poses: np.ndarray, posit
 
     # initial parameters and data logs
     t = 0 # initial time
-    poses = initial_poses # initial poses
+    poses = np.copy(initial_poses) # initial poses
 
-    config.t_log.append(t)
-    config.poses_log.append(np.copy(poses))
+    t_log = [t]
+    poses_log = [np.copy(poses)]
 
     # running sim
     for step in range(config.sim_iterations): # for each simulation step
         # calculate new desired positions
-        desired_positions = SimPositions(positions=positions, position_idx=position_idx, step=step)
+        desired_positions = SimPositions(positions=positions, rotate_idx=rotate_idx, hold_idx=hold_idx, step=step)
 
         # determine control input for current step
-        velocities = ControlSITotal(poses=poses, position_idx=position_idx, positions=desired_positions, W=W)
+        velocities = ControlSITotal(poses=poses, position_idx=rotate_idx + hold_idx, desired_positions=desired_positions, W=W)
 
         # update parameters
         t += config.sim_time_step
         poses += velocities * config.sim_time_step
 
         # update logged data
-        config.t_log.append(t)
-        config.poses_log.append(np.copy(poses))
+        t_log.append(t)
+        poses_log.append(np.copy(poses))
 
     # reshape all logged data and convert to arrays
-    config.t_log = np.array(config.t_log) # (steps,) array
-    config.poses_log = np.stack(config.poses_log, axis=2) # (N,dims,steps) array
+    t_log = np.array(t_log) # (steps,) array
+    poses_log = np.stack(poses_log, axis=2) # (N,dims,steps) array
+
+    # return data
+    return t_log, poses_log

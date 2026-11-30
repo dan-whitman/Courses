@@ -9,7 +9,6 @@ from pathlib import Path
 sim_iterations = 3000 # () number of simulation iterations
 sim_time_step = 0.01 # (s) time step for single simulation frame
 
-# velocity_limit = 1.0 # (m/s) threshold for agent velocity
 velocity_limit = np.inf # (m/s) threshold for agent velocity
 
 formation_gain = 10.0 # () gain for formation control
@@ -17,11 +16,13 @@ position_gain = 5.0 # () gain for position tracking control
 
 control_gains = (0.2, 0.8) # () weights for formation control velocities / position control velocities (SUM TO 1.0)
 
-flex_period = 5 # (s) period for top agent to flex formation
-flex_range = 0.5 # (m) amplitude of formation flex
+flex_period = 10.0 # (s) period for top agent to flex formation
+flex_range = 1.0 # (m) amplitude of formation flex
+flex_angle = np.pi / 2 # (rad) amplitude of rotational flex angle
 
 ##### FORMATION INPUTS (2D)
-position_control_indices_2d = (0, 5) # indices that implement position control
+position_rotate_indices_2d = (1, )
+position_hold_indices_2d = (4, ) # indices that implement position control
 
 comms_2d_r = ( # tuple of all agent communications (RIGID)
     [1, 2, 3, 4],
@@ -41,38 +42,58 @@ comms_2d_n = ( # tuple of all agent communications (NONRIGID)
 )
 
 positions_2d = np.array([ # (m) array of all final desired global robot positions
-    [0.0, 0.0],
-    [-0.75, 1.0],
-    [-0.25, 1.0],
-    [0.25, 1.0],
-    [0.75, 1.0],
-    [0.0, 2.0]
+    [0.0, -1.0],
+    [-0.75, 0.0],
+    [-0.25, 0.0],
+    [0.25, 0.0],
+    [0.75, 0.0],
+    [0.0, 1.0]
 ])
 
-initial_poses_2d = np.array([ # (m) initial robot poses
-    [-0.5, -0.25],
-    [-0.5, 0.25],
-    [0.0, 0.25],
-    [0.0, -0.25],
-    [0.5, -0.25],
-    [0.5, 0.25]
-])
+initial_poses_2d = positions_2d # (m) direct copy to avoid transients
 
 ##### FORMATION INPUTS (3D)
-position_control_indices_3d = None
+position_rotate_indices_3d = (1, 2, 3) # indices for agents to rotate
+position_hold_indices_3d = (0, 4, 5, 6, 7) # indices that implement position control
 
-comms_3d_r = None
-comms_3d_n = None
+comms_3d_r = ( # tuple of all agent communications (RIGID)
+    [1, 2, 3, 4, 5, 6],
+    [0, 2, 3, 7],
+    [0, 1, 3, 5, 7],
+    [0, 1, 2, 7],
+    [0, 5, 6, 7],
+    [0, 2, 4, 6, 7],
+    [0, 4, 5, 7],
+    [1, 2, 3, 4, 5, 6]
+)
+comms_3d_n = ( # tuple of all agent communications (NONRIGID)
+    [1, 2, 3, 4, 5, 6],
+    [0, 2, 3, 7],
+    [0, 1, 3, 7],
+    [0, 1, 2, 7],
+    [0, 5, 6, 7],
+    [0, 4, 6, 7],
+    [0, 4, 5, 7],
+    [1, 2, 3, 4, 5, 6]
+)
 
-positions_3d = None
+positions_3d = np.array([
+    [0.0, 0.0, 0.0],
+    [0.0, -0.75, 1.0],
+    [0.25, -0.5, 1.0],
+    [-0.25, -0.5, 1.0],
+    [-0.25, 0.5, 1.0],
+    [0.25, 0.5, 1.0],
+    [0.0, 0.75, 1.0],
+    [0.0, 0.0, 2.0]
+])
 
-initial_poses_3d = None
+initial_poses_3d = positions_3d # (m) direct copy to avoid transients
 
 ##### SCRIPT ARGUMENTS
 argparser = argparse.ArgumentParser(description='Formation Control Project') # creating parser
 
 argparser.add_argument('-d', '--dim', type=int, required=False, default=2, help='(2) for 2D formation, (3) for 3D formation') # formation dimension argument
-argparser.add_argument('-r', '--rigid', type=str, required=False, default='r', help='\'r\' for rigid formation, \'n\' for non-rigid formation') # formation rigidity graph
 
 args = None # 
 
@@ -85,7 +106,3 @@ DAT_DIR = Path('data') # data directory
 
 LOC_DIR = None # local script execution directory
 ALL_DIR = None # all directories
-
-##### SIMULATION DATA
-t_log = [] # empty time log
-poses_log = [] # empty poses log

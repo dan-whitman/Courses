@@ -130,7 +130,9 @@ def VisualFormation(poses: np.ndarray, step: int, W: np.ndarray, rigid_arg: str,
 
     # plotting data
     if dims == 2: ax = fig.add_subplot(1, 1, 1) # for 2d plotting
-    else: ax = fig.add_subplot(1, 1, 1, projection='3d') # for 3d plotting
+    else: 
+        ax = fig.add_subplot(1, 1, 1, projection='3d') # for 3d plotting
+        ax.view_init(elev=30, azim=30, roll=0) # set camera angle
 
     for robot_idx in range(N): # for each robot
         for neighbor_idx in range(robot_idx + 1, N): # for each neighbor

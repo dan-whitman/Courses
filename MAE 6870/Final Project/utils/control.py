@@ -51,15 +51,16 @@ def ControlSIPosition(idx: int, poses: np.ndarray, position: np.ndarray) -> np.n
     return velocity
 
 ##### SINGLE-INTERATOR TOTAL VELOCITY CONTROL FUNCTION (returns final mixed velocity commands from poses and desired positions)
-def ControlSITotal(poses: np.ndarray, position_idx: tuple, positions: np.ndarray, W: np.ndarray) -> np.ndarray:
+def ControlSITotal(poses: np.ndarray, position_idx: tuple, desired_positions: np.ndarray, W: np.ndarray) -> np.ndarray:
     # print(f'\n=====CALCULATING TOTAL VELOCITY CONTROL=====')
 
     # initialize with formation control velocities
+    N, _ = np.shape(poses) # number of agents
     velocities = ControlSIVelocity(poses=poses, W=W)
 
     # add position control velocities
-    for idx, position in zip(position_idx, positions): # for each desired positional control
-        velocities[idx,:] = config.control_gains[0] * velocities[idx,:] + config.control_gains[1] * ControlSIPosition(idx=idx, poses=poses, position=position)
+    for idx in range(N): # for each agent
+        if idx in position_idx: velocities[idx,:] = config.control_gains[0] * velocities[idx,:] + config.control_gains[1] * ControlSIPosition(idx=idx, poses=poses, position=desired_positions[idx,:])
 
     # apply velocity saturation (use config np.inf to remove)
     velocities = ControlSISaturate(velocities=velocities)

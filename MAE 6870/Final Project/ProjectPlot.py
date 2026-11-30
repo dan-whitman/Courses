@@ -48,14 +48,14 @@ if __name__ == '__main__':
 
     # creating trajectory plots
     fig_xy_traj_r = VisualTrajectory(poses=poses_r, plane='xy', rigid_arg='r', idx=0)
-    fig_xy_traj_n = VisualTrajectory(poses=poses_r, plane='xy', rigid_arg='n', idx=1)
+    fig_xy_traj_n = VisualTrajectory(poses=poses_n, plane='xy', rigid_arg='n', idx=1)
 
     # creating formation plots
     fig_formation_start_r = VisualFormation(poses=poses_r, step=0, W=W_r, rigid_arg='r', idx=0)
-    fig_formation_mid_r = VisualFormation(poses=poses_r, step=1250, W=W_r, rigid_arg='r', idx=0)
+    fig_formation_mid_r = VisualFormation(poses=poses_r, step=1500, W=W_r, rigid_arg='r', idx=0)
     fig_formation_end_r = VisualFormation(poses=poses_r, step=-1, W=W_r, rigid_arg='r', idx=0)
     fig_formation_start_n = VisualFormation(poses=poses_n, step=0, W=W_n, rigid_arg='n', idx=1)
-    fig_formation_mid_n = VisualFormation(poses=poses_n, step=1250, W=W_n, rigid_arg='n', idx=1)
+    fig_formation_mid_n = VisualFormation(poses=poses_n, step=1500, W=W_n, rigid_arg='n', idx=1)
     fig_formation_end_n = VisualFormation(poses=poses_n, step=-1, W=W_n, rigid_arg='n', idx=1)
 
     # saving figures

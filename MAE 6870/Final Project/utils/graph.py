@@ -5,7 +5,7 @@ import numpy as np
 
 ##### GRAPH ADJACENCY FUNCTION (generates graph adjacency matrix for given communication list)
 def GraphAdjacency(comms: tuple) -> np.ndarray:
-    print(f'\n=====CREATING ADJACENCY MATRIX=====')
+    # print(f'\n=====CREATING ADJACENCY MATRIX=====')
 
     # initializing matrix
     N = len(comms) # number of robots
@@ -69,8 +69,8 @@ def GraphRigidity(comms: tuple, positions: np.ndarray) -> tuple[np.ndarray, floa
                 diff = positions[robot_idx,:] - positions[neighbor_idx,:] # find distance between positions
 
                 # update row elements
-                R_row[2 * robot_idx:2 * robot_idx + dim] = diff
-                R_row[2 * neighbor_idx: 2 * neighbor_idx + dim] = -diff
+                R_row[dim * robot_idx:dim * robot_idx + dim] = diff
+                R_row[dim * neighbor_idx:dim * neighbor_idx + dim] = -diff
 
                 R.append(R_row) # append to final rigidity matrix
 
