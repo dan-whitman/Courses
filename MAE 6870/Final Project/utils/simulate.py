@@ -7,30 +7,29 @@ from utils.graph import GraphWeight
 from utils.control import ControlSITotal
 
 ##### SIMULATION DESIRED POSITION FUNCTIONS (returns desired positions for given time step)
-def SimPositions(positions: np.ndarray, rotate_idx: tuple, hold_idx: tuple, step: int) -> np.ndarray:
+def SimPositions(positions: np.ndarray, rotate_idx: tuple, hold_idx: tuple, step: int) -> list:
     # print(f'\n=====FINDING DESIRED POSITIONS=====')
 
     # input validation
     assert set(rotate_idx).isdisjoint(hold_idx), 'Overlapping position control indices! Check config tuples.'
 
     # initialize positions array
-    N, _ = np.shape(positions) # number of agents
     desired_positions = [] # initially empty
 
     # parse through indices indices
-    for idx in range(N): # for each position rotation index
+    for idx in rotate_idx + hold_idx: # for each position rotation index
         pos = np.copy(positions[idx,:])
-        if idx in rotate_idx: # if rotating agent
+        if idx in rotate_idx and config.args.move == 1: # if rotating agent
             ang = config.flex_angle / 2 * (1 - np.cos(2 * np.pi / config.flex_period * step * config.sim_time_step))
             pos[:2] = np.array([[np.cos(ang), -np.sin(ang)], [np.sin(ang), np.cos(ang)]]) @ pos[:2] # rotate the banana about z axis hinge
         
-        elif idx in hold_idx: # if holding agent
+        if idx in hold_idx: # if holding agent
             pass
 
-        desired_positions.append(pos)
+        desired_positions.append([idx, pos])
 
     # return final array
-    return np.array(desired_positions)
+    return desired_positions
 
 ##### SIMULATION RUN FUNCTION (runs the simulation for given communication network, desired positions, and initial poses, returns logs)
 def SimRun(comms: tuple, positions: np.ndarray, initial_poses: np.ndarray, rotate_idx: tuple, hold_idx: tuple) -> tuple[np.ndarray, np.ndarray]:
@@ -52,7 +51,7 @@ def SimRun(comms: tuple, positions: np.ndarray, initial_poses: np.ndarray, rotat
         desired_positions = SimPositions(positions=positions, rotate_idx=rotate_idx, hold_idx=hold_idx, step=step)
 
         # determine control input for current step
-        velocities = ControlSITotal(poses=poses, position_idx=rotate_idx + hold_idx, desired_positions=desired_positions, W=W)
+        velocities = ControlSITotal(poses=poses, rotate_idx=rotate_idx, hold_idx=hold_idx, desired_positions=desired_positions, W=W)
 
         # update parameters
         t += config.sim_time_step

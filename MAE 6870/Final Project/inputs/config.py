@@ -9,10 +9,10 @@ from pathlib import Path
 sim_iterations = 3000 # () number of simulation iterations
 sim_time_step = 0.01 # (s) time step for single simulation frame
 
-velocity_limit = 1.0 # (m/s) threshold for agent velocity
+velocity_limit = 2.0 # (m/s) threshold for agent velocity
 
-formation_gain = 10.0 # () gain for formation control
-position_gain = 5.0 # () gain for position tracking control
+formation_gain = 20.0 # () gain for formation control
+position_gain = 10.0 # () gain for position tracking control
 
 control_gains = (0.2, 0.8) # () weights for formation control velocities / position control velocities (SUM TO 1.0)
 
@@ -70,10 +70,10 @@ position_hold_indices_3d = (0, 4, 5, 6, 7) # indices that implement position con
 comms_3d_r = ( # tuple of all agent communications (MINIMALLY RIGID)
     [1, 2, 3, 4, 5, 6],
     [0, 2, 3, 7],
-    [0, 1, 3, 5, 7],
-    [0, 1, 2, 7],
-    [0, 5, 6, 7],
-    [0, 2, 4, 6, 7],
+    [0, 1, 3, 7],
+    [0, 1, 2, 4, 7],
+    [0, 3, 5, 6, 7],
+    [0, 4, 6, 7],
     [0, 4, 5, 7],
     [1, 2, 3, 4, 5, 6]
 )
@@ -99,7 +99,12 @@ positions_3d = np.array([
     [0.0, 0.0, 2.0]
 ])
 
-initial_poses_3d = positions_3d # (m) direct copy to avoid transients (FOR NOW)
+initial_poses_3d_c = np.copy(positions_3d) # (m) direct copy to avoid transients
+initial_poses_3d_c[2,:] = np.array([0.25, -0.75, 1.0]) # adjust starting location for agent 2
+initial_poses_3d_c[3,:] = np.array([-0.25, -0.75, 1.0]) # adjust starting location for agent 2
+
+initial_poses_3d_a = np.copy(initial_poses_3d_c) # copy for manipulation
+initial_poses_3d_a[[2, 3]] = initial_poses_3d_a[[3, 2]] # swap two rows
 
 z_additions_3d = np.array([ # (m) additional z offsets for augmented rigidty rank showcase
     0.0,
@@ -116,6 +121,7 @@ z_additions_3d = np.array([ # (m) additional z offsets for augmented rigidty ran
 argparser = argparse.ArgumentParser(description='Formation Control Project') # creating parser
 
 argparser.add_argument('-d', '--dim', type=int, required=False, default=2, help='(2) for 2D formation, (3) for 3D formation') # formation dimension argument
+argparser.add_argument('-m', '--move', type=int, required=False, default=1, help='(1) for movement, (0) for no movement') # formation movement argument
 
 args = None # 
 

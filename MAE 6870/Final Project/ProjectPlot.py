@@ -13,22 +13,26 @@ from utils.visual import VisualTrajectory, VisualConstraintError, VisualFormatio
 if __name__ == '__main__':
     ScriptInit() # initialize the script with arguments
 
-    # asserting plotting values
     if config.args.dim == 2: # use all 2D values
         comms_r = config.comms_2d_r # globally rigid communication
-        comms_n = config.comms_2d_n # minimally rigid communication
+        comms_n = config.comms_2d_n # minimally communication
         positions = config.positions_2d
-        mid_step = 100
+        mid_step = 50
     else: # use all 3D values
-        comms_r = config.comms_3d_r # rigid communication
-        comms_n = config.comms_3d_n # nonrigid communication
         positions = config.positions_3d
+        if config.args.move == 0: 
+            comms_r = config.comms_3d_r # rigid communication
+            comms_n = config.comms_3d_r # rigid communication
+        else: 
+            comms_r = config.comms_3d_r # rigid communication
+            comms_n = config.comms_3d_n # nonrigid communication
         mid_step = 1500
+
 
     # loading data
     t = np.load(str(config.DAT_DIR / 't_log.npy')) # stored time data
-    poses_r = np.load(str(config.DAT_DIR / f'poses_{config.args.dim}d_r_log.npy')) # stored pose data
-    poses_n = np.load(str(config.DAT_DIR / f'poses_{config.args.dim}d_n_log.npy')) # stored pose data
+    poses_r = np.load(str(config.DAT_DIR / f'poses_{config.args.dim}d_m{config.args.move}_r_log.npy')) # stored pose data
+    poses_n = np.load(str(config.DAT_DIR / f'poses_{config.args.dim}d_m{config.args.move}_n_log.npy')) # stored pose data
 
     # finding simulation parameters
     W_r = GraphWeight(comms=comms_r, positions=positions)
@@ -59,23 +63,21 @@ if __name__ == '__main__':
     fig_formation_start_n = VisualFormation(poses=poses_n, step=0, Ws=[W_r, W_n], rigid_arg='n', idx=1)
     fig_formation_mid_n = VisualFormation(poses=poses_n, step=mid_step, Ws=[W_r, W_n], rigid_arg='n', idx=1)
     fig_formation_end_n = VisualFormation(poses=poses_n, step=-1, Ws=[W_r, W_n], rigid_arg='n', idx=1)
-    if config.args.dim == 2:
-        fig_formation_des = VisualFormation(poses=positions, step=0, Ws=[W_r, W_n], rigid_arg='', idx=2)
+    fig_formation_des = VisualFormation(poses=positions, step=0, Ws=[W_r, W_n], rigid_arg='', idx=2)
 
     # saving figures
-    fig_constraint_error.savefig(str(config.FIG_DIR / f'constraint_error_{config.args.dim}d'), dpi=300, bbox_inches='tight')
+    fig_constraint_error.savefig(str(config.FIG_DIR / f'constraint_error_{config.args.dim}d_m{config.args.move}'), dpi=300, bbox_inches='tight')
 
-    fig_xy_traj_r.savefig(str(config.FIG_DIR / f'xy_trajectory_{config.args.dim}d_r'), dpi=300, bbox_inches='tight')
-    fig_xy_traj_n.savefig(str(config.FIG_DIR / f'xy_trajectory_{config.args.dim}d_n'), dpi=300, bbox_inches='tight')
+    fig_xy_traj_r.savefig(str(config.FIG_DIR / f'xy_trajectory_{config.args.dim}d_m{config.args.move}_r'), dpi=300, bbox_inches='tight')
+    fig_xy_traj_n.savefig(str(config.FIG_DIR / f'xy_trajectory_{config.args.dim}d_m{config.args.move}_n'), dpi=300, bbox_inches='tight')
 
-    fig_formation_start_r.savefig(str(config.FIG_DIR / f'formation_start_{config.args.dim}d_r'), dpi=300, bbox_inches='tight')
-    fig_formation_mid_r.savefig(str(config.FIG_DIR / f'formation_mid_{config.args.dim}d_r'), dpi=300, bbox_inches='tight')
-    fig_formation_end_r.savefig(str(config.FIG_DIR / f'formation_end_{config.args.dim}d_r'), dpi=300, bbox_inches='tight')
-    fig_formation_start_n.savefig(str(config.FIG_DIR / f'formation_start_{config.args.dim}d_n'), dpi=300, bbox_inches='tight')
-    fig_formation_mid_n.savefig(str(config.FIG_DIR / f'formation_mid_{config.args.dim}d_n'), dpi=300, bbox_inches='tight')
-    fig_formation_end_n.savefig(str(config.FIG_DIR / f'formation_end_{config.args.dim}d_n'), dpi=300, bbox_inches='tight')
-    if config.args.dim == 2:
-        fig_formation_des.savefig(str(config.FIG_DIR / f'formation_des_{config.args.dim}d'), dpi=300, bbox_inches='tight')
+    fig_formation_start_r.savefig(str(config.FIG_DIR / f'formation_start_{config.args.dim}d_m{config.args.move}_r'), dpi=300, bbox_inches='tight')
+    fig_formation_mid_r.savefig(str(config.FIG_DIR / f'formation_mid_{config.args.dim}d_m{config.args.move}_r'), dpi=300, bbox_inches='tight')
+    fig_formation_end_r.savefig(str(config.FIG_DIR / f'formation_end_{config.args.dim}d_m{config.args.move}_r'), dpi=300, bbox_inches='tight')
+    fig_formation_start_n.savefig(str(config.FIG_DIR / f'formation_start_{config.args.dim}d_m{config.args.move}_n'), dpi=300, bbox_inches='tight')
+    fig_formation_mid_n.savefig(str(config.FIG_DIR / f'formation_mid_{config.args.dim}d_m{config.args.move}_n'), dpi=300, bbox_inches='tight')
+    fig_formation_end_n.savefig(str(config.FIG_DIR / f'formation_end_{config.args.dim}d_m{config.args.move}_n'), dpi=300, bbox_inches='tight')
+    fig_formation_des.savefig(str(config.FIG_DIR / f'formation_des_{config.args.dim}d'), dpi=300, bbox_inches='tight')
 
     # showing results
     plt.show()

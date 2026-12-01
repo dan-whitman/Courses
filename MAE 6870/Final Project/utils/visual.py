@@ -20,13 +20,39 @@ def VisualTrajectory(poses: np.ndarray, plane: str, rigid_arg: str,  idx: int) -
     else: plot_idx = [0, 2, 'x', 'z']
 
     if rigid_arg == 'r':
-        if config.args.dim == 3: rigid_tag = 'Rigid'
-        else: rigid_tag = 'Globally rigid'
-        line_tag = '-'
-    else: 
-        if config.args.dim == 3: rigid_tag = 'Nonrigid'
-        else: rigid_tag = 'Minimally rigid'
-        line_tag = '--'
+        if config.args.move == 0 and config.args.dim == 2:
+            rigid_tag = 'Globally rigid'
+            move_tag = ''
+            line_tag = '-'
+        elif config.args.move == 1 and config.args.dim == 2:
+            rigid_tag = 'Globally rigid'
+            move_tag = ''
+            line_tag = '-'
+        elif config.args.move == 0 and config.args.dim == 3:
+            rigid_tag = 'Minimally rigid (ambiguous)'
+            move_tag = ''
+            line_tag = '-'
+        elif config.args.move == 1 and config.args.dim == 3:
+            rigid_tag = 'Minimally rigid'
+            move_tag = 'with forced movement'
+            line_tag = '-'
+    elif rigid_arg == 'n': 
+        if config.args.move == 0 and config.args.dim == 2:
+            rigid_tag = 'Minimally rigid'
+            move_tag = ''
+            line_tag = '--'
+        elif config.args.move == 1 and config.args.dim == 2:
+            rigid_tag = 'Minimally rigid'
+            move_tag = ''
+            line_tag = '--'
+        elif config.args.move == 0 and config.args.dim == 3:
+            rigid_tag = 'Minimally rigid (congruent)'
+            move_tag = ''
+            line_tag = '--'
+        elif config.args.move == 1 and config.args.dim == 3:
+            rigid_tag = 'Nonrigid'
+            move_tag = 'with forced movement'
+            line_tag = '-'
 
     # plot parameters
     N = np.shape(poses)[0] # number of trajectories
@@ -38,7 +64,7 @@ def VisualTrajectory(poses: np.ndarray, plane: str, rigid_arg: str,  idx: int) -
 
     # creating figure
     fig = plt.figure(f'Trajectories {plane} Plane {idx}', figsize=(16, 9))
-    fig.suptitle(fr'Robot Trajectories in ${plane}$-plane{'\n'}{config.args.dim}-dimensional Formation, {rigid_tag}')
+    fig.suptitle(fr'Robot Trajectories in ${plane}$-plane{'\n'}{config.args.dim}-dimensional Formation, {rigid_tag} {move_tag}')
 
     # plotting data
     ax = fig.add_subplot(1, 1, 1)
@@ -67,19 +93,50 @@ def VisualConstraintError(time: np.ndarray, errors: np.ndarray, rigid_arg: str, 
     assert len(errors) == 1 or len(errors) == 2, 'Invalid errors! Should be list of [error, ...] (one or two elements for comparison)'
 
     if rigid_arg == 'r':
-        if config.args.dim == 3: rigid_tag = 'Rigid'
-        else: rigid_tag = 'Globally rigid'
+        if config.args.move == 0 and config.args.dim == 2:
+            rigid_tag = 'Globally rigid'
+            move_tag = ''
+            line_tag = '-'
+        elif config.args.move == 1 and config.args.dim == 2:
+            rigid_tag = 'Globally rigid'
+            move_tag = ''
+            line_tag = '-'
+        elif config.args.move == 0 and config.args.dim == 3:
+            rigid_tag = 'Minimally rigid (ambiguous)'
+            move_tag = ''
+            line_tag = '-'
+        elif config.args.move == 1 and config.args.dim == 3:
+            rigid_tag = 'Minimally rigid'
+            move_tag = 'with forced movement'
+            line_tag = '-'
+    elif rigid_arg == 'n': 
+        if config.args.move == 0 and config.args.dim == 2:
+            rigid_tag = 'Minimally rigid'
+            move_tag = ''
+            line_tag = '--'
+        elif config.args.move == 1 and config.args.dim == 2:
+            rigid_tag = 'Minimally rigid'
+            move_tag = ''
+            line_tag = '--'
+        elif config.args.move == 0 and config.args.dim == 3:
+            rigid_tag = 'Minimally rigid (congruent)'
+            move_tag = ''
+            line_tag = '--'
+        elif config.args.move == 1 and config.args.dim == 3:
+            rigid_tag = 'Nonrigid'
+            move_tag = 'with forced movement'
+            line_tag = '-'
+    else:
+        rigid_tag = '-'
+        move_tag = ''
         line_tag = '-'
-    else: 
-        if config.args.dim == 3: rigid_tag = 'Nonrigid'
-        else: rigid_tag = 'Minimally rigid'
-        line_tag = '--'
+
 
     if len(errors) == 2: rigid_tag = ''
 
     # creating figure
     fig = plt.figure(f'Distance Constraint Error {config.args.dim}D {idx}', figsize=(16, 9))
-    fig.suptitle(fr'Formation Distance Constraint Error{'\n'}{config.args.dim}-dimensional Formation, {rigid_tag}')
+    fig.suptitle(fr'Formation Distance Constraint Error{'\n'}{config.args.dim}-dimensional Formation, {rigid_tag} {move_tag}')
 
     # plotting data
     ax = fig.add_subplot(1, 1, 1)
@@ -87,9 +144,12 @@ def VisualConstraintError(time: np.ndarray, errors: np.ndarray, rigid_arg: str, 
     if len(errors) == 1:
         ax.plot(time, errors[0], linestyle=line_tag)
     else:
-        if config.args.dim == 3: 
-            ax.plot(time, errors[0], linestyle='-', label='Rigid')
+        if config.args.dim == 3 and config.args.move == 1: 
+            ax.plot(time, errors[0], linestyle='-', label='Minimally Rigid')
             ax.plot(time, errors[1], linestyle='--', label='Nonrigid')
+        elif config.args.dim == 3 and config.args.move == 0:
+            ax.plot(time, errors[0], linestyle='-', label='Amgibuous')
+            ax.plot(time, errors[1], linestyle='--', color='#2ca02c', label='Congruent')
         else:
             ax.plot(time, errors[0], linestyle='-', label='Globally rigid')
             ax.plot(time, errors[1], linestyle='--', label='Minimally rigid')
@@ -113,22 +173,50 @@ def VisualFormation(poses: np.ndarray, step: int, Ws: tuple, rigid_arg: str, idx
     assert step < np.shape(poses)[2] and step >= -1, 'Chosen step is not within simulation bounds!'
 
     if rigid_arg == 'r':
-        if config.args.dim == 3: rigid_tag = 'Rigid'
-        else: rigid_tag = 'Globally rigid'
-        line_tag = '-'
         color_tag = '#1f77b4'
         W_r = Ws[0]
         W_n = Ws[0]
+        if config.args.move == 0 and config.args.dim == 2:
+            rigid_tag = 'Globally rigid'
+            move_tag = ''
+            line_tag = '-'
+        elif config.args.move == 1 and config.args.dim == 2:
+            rigid_tag = 'Globally rigid'
+            move_tag = ''
+            line_tag = '-'
+        elif config.args.move == 0 and config.args.dim == 3:
+            rigid_tag = 'Minimally rigid (ambiguous)'
+            move_tag = ''
+            line_tag = '-'
+        elif config.args.move == 1 and config.args.dim == 3:
+            rigid_tag = 'Minimally rigid'
+            move_tag = 'with forced movement'
+            line_tag = '-'
     elif rigid_arg == 'n': 
-        if config.args.dim == 3: rigid_tag = 'Nonrigid'
-        else: rigid_tag = 'Minimally rigid'
-        line_tag = '--'
         color_tag = '#ff7f0e'
         W_r = Ws[1]
         W_n = Ws[1]
-    else: 
+        if config.args.move == 0 and config.args.dim == 2:
+            rigid_tag = 'Minimally rigid'
+            move_tag = ''
+            line_tag = '--'
+        elif config.args.move == 1 and config.args.dim == 2:
+            rigid_tag = 'Minimally rigid'
+            move_tag = ''
+            line_tag = '--'
+        elif config.args.move == 0 and config.args.dim == 3:
+            rigid_tag = 'Minimally rigid (congruent)'
+            move_tag = ''
+            line_tag = '--'
+            color_tag = '#2ca02c'
+        elif config.args.move == 1 and config.args.dim == 3:
+            rigid_tag = 'Nonrigid'
+            move_tag = 'with forced movement'
+            line_tag = '-'
+    else:
         rigid_tag = ''
         line_tag = '-'
+        move_tag = ''
         color_tag = '#000000'
         W_r = Ws[0]
         W_n = Ws[1]
@@ -149,7 +237,7 @@ def VisualFormation(poses: np.ndarray, step: int, Ws: tuple, rigid_arg: str, idx
 
     # creating figure
     fig = plt.figure(f'Formation Step {step} {idx}', figsize=(16, 9))
-    if rigid_arg == 'r' or rigid_arg == 'n': fig.suptitle(fr'Robot Formation with Graph Edges{'\n'}{config.args.dim}-dimensional Formation, {rigid_tag}, $t = {plot_time} s$')
+    if rigid_arg == 'r' or rigid_arg == 'n': fig.suptitle(fr'Robot Formation with Graph Edges{'\n'}{config.args.dim}-dimensional Formation, {rigid_tag} {move_tag}, $t = {plot_time} s$')
     else: fig.suptitle(fr'Desired Formation with Graph Edges{'\n'}{config.args.dim}-dimensional Formation')
 
     # plotting data
@@ -171,9 +259,14 @@ def VisualFormation(poses: np.ndarray, step: int, Ws: tuple, rigid_arg: str, idx
                             (poses[robot_idx,0,step], poses[neighbor_idx,0,step]), (poses[robot_idx,1,step], poses[neighbor_idx,1,step]), linestyle=':', color=color_tag
                         )
                 else:
-                    ax.plot(
-                        (poses[robot_idx,0,step], poses[neighbor_idx,0,step]), (poses[robot_idx,1,step], poses[neighbor_idx,1,step]), (poses[robot_idx,2,step], poses[neighbor_idx,2,step]), linestyle=line_tag, color=color_tag
-                    )
+                    if W_n[robot_idx,neighbor_idx] != 0:
+                        ax.plot(
+                            (poses[robot_idx,0,step], poses[neighbor_idx,0,step]), (poses[robot_idx,1,step], poses[neighbor_idx,1,step]), (poses[robot_idx,2,step], poses[neighbor_idx,2,step]), linestyle=line_tag, color=color_tag
+                        )
+                    else:
+                        ax.plot(
+                            (poses[robot_idx,0,step], poses[neighbor_idx,0,step]), (poses[robot_idx,1,step], poses[neighbor_idx,1,step]), (poses[robot_idx,2,step], poses[neighbor_idx,2,step]), linestyle=':', color=color_tag
+                        )
         if dims == 2: 
             ax.scatter(poses[robot_idx,0,step], poses[robot_idx,1,step], s=200, facecolors='none', edgecolors='#000000', linewidths=1)
             ax.text(poses[robot_idx,0,step] + 0.08, poses[robot_idx,1,step] - 0.04, robot_idx, color='#000000', weight='bold', fontsize=10, ha='center', va='center')
