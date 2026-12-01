@@ -18,10 +18,12 @@ if __name__ == '__main__':
         comms_r = config.comms_2d_r # globally rigid communication
         comms_n = config.comms_2d_n # minimally rigid communication
         positions = config.positions_2d
+        mid_step = 100
     else: # use all 3D values
         comms_r = config.comms_3d_r # rigid communication
         comms_n = config.comms_3d_n # nonrigid communication
         positions = config.positions_3d
+        mid_step = 1500
 
     # loading data
     t = np.load(str(config.DAT_DIR / 't_log.npy')) # stored time data
@@ -51,12 +53,14 @@ if __name__ == '__main__':
     fig_xy_traj_n = VisualTrajectory(poses=poses_n, plane='xy', rigid_arg='n', idx=1)
 
     # creating formation plots
-    fig_formation_start_r = VisualFormation(poses=poses_r, step=0, W=W_r, rigid_arg='r', idx=0)
-    fig_formation_mid_r = VisualFormation(poses=poses_r, step=1500, W=W_r, rigid_arg='r', idx=0)
-    fig_formation_end_r = VisualFormation(poses=poses_r, step=-1, W=W_r, rigid_arg='r', idx=0)
-    fig_formation_start_n = VisualFormation(poses=poses_n, step=0, W=W_n, rigid_arg='n', idx=1)
-    fig_formation_mid_n = VisualFormation(poses=poses_n, step=1500, W=W_n, rigid_arg='n', idx=1)
-    fig_formation_end_n = VisualFormation(poses=poses_n, step=-1, W=W_n, rigid_arg='n', idx=1)
+    fig_formation_start_r = VisualFormation(poses=poses_r, step=0, Ws=[W_r, W_n], rigid_arg='r', idx=0)
+    fig_formation_mid_r = VisualFormation(poses=poses_r, step=mid_step, Ws=[W_r, W_n], rigid_arg='r', idx=0)
+    fig_formation_end_r = VisualFormation(poses=poses_r, step=-1, Ws=[W_r, W_n], rigid_arg='r', idx=0)
+    fig_formation_start_n = VisualFormation(poses=poses_n, step=0, Ws=[W_r, W_n], rigid_arg='n', idx=1)
+    fig_formation_mid_n = VisualFormation(poses=poses_n, step=mid_step, Ws=[W_r, W_n], rigid_arg='n', idx=1)
+    fig_formation_end_n = VisualFormation(poses=poses_n, step=-1, Ws=[W_r, W_n], rigid_arg='n', idx=1)
+    if config.args.dim == 2:
+        fig_formation_des = VisualFormation(poses=positions, step=0, Ws=[W_r, W_n], rigid_arg='', idx=2)
 
     # saving figures
     fig_constraint_error.savefig(str(config.FIG_DIR / f'constraint_error_{config.args.dim}d'), dpi=300, bbox_inches='tight')
@@ -70,6 +74,8 @@ if __name__ == '__main__':
     fig_formation_start_n.savefig(str(config.FIG_DIR / f'formation_start_{config.args.dim}d_n'), dpi=300, bbox_inches='tight')
     fig_formation_mid_n.savefig(str(config.FIG_DIR / f'formation_mid_{config.args.dim}d_n'), dpi=300, bbox_inches='tight')
     fig_formation_end_n.savefig(str(config.FIG_DIR / f'formation_end_{config.args.dim}d_n'), dpi=300, bbox_inches='tight')
+    if config.args.dim == 2:
+        fig_formation_des.savefig(str(config.FIG_DIR / f'formation_des_{config.args.dim}d'), dpi=300, bbox_inches='tight')
 
     # showing results
     plt.show()

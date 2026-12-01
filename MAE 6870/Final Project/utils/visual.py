@@ -29,7 +29,7 @@ def VisualTrajectory(poses: np.ndarray, plane: str, rigid_arg: str,  idx: int) -
         line_tag = '--'
 
     # plot parameters
-    N, _, _ = np.shape(poses) # number of trajectories
+    N = np.shape(poses)[0] # number of trajectories
 
     x_min = np.min(poses[:,plot_idx[0],:]) - 0.5 # minimum x to plot
     x_max = np.max(poses[:,plot_idx[0],:]) + 0.5 # maximum x to plot
@@ -46,6 +46,7 @@ def VisualTrajectory(poses: np.ndarray, plane: str, rigid_arg: str,  idx: int) -
     for robot_idx in range(N): # for each robot
         ax.plot(poses[robot_idx,plot_idx[0],:], poses[robot_idx,plot_idx[1],:], linestyle=line_tag, label=fr'Robot {robot_idx}') # plot trajectory
         ax.scatter(poses[robot_idx,plot_idx[0],-1], poses[robot_idx,plot_idx[1],-1], s=200, facecolors='none', edgecolors='#000000', linewidths=1)
+        ax.text(poses[robot_idx,0,-1] + 0.08, poses[robot_idx,1,-1] - 0.04, robot_idx, color='#000000', weight='bold', fontsize=10, ha='center', va='center')
 
     ax.grid()
     ax.set_xlabel(fr'${plot_idx[2]}$-coordinate ($m$)')
@@ -102,10 +103,12 @@ def VisualConstraintError(time: np.ndarray, errors: np.ndarray, rigid_arg: str, 
     return fig
 
 ##### FORMATION GRAPH VISUALIZATION (plots formation at given simulation step with graph edges)
-def VisualFormation(poses: np.ndarray, step: int, W: np.ndarray, rigid_arg: str, idx: int) -> plt.Figure:
+def VisualFormation(poses: np.ndarray, step: int, Ws: tuple, rigid_arg: str, idx: int) -> plt.Figure:
     print(f'\n=====PLOTTING FORMATION=====')
 
     # input validation
+    if rigid_arg != 'r' and rigid_arg != 'n': poses = np.stack(np.array([poses]), axis=2)
+
     assert np.shape(poses)[1] == 2 or np.shape(poses)[1] == 3, 'Poses are not 2D or 3D!'
     assert step < np.shape(poses)[2] and step >= -1, 'Chosen step is not within simulation bounds!'
 
@@ -114,14 +117,24 @@ def VisualFormation(poses: np.ndarray, step: int, W: np.ndarray, rigid_arg: str,
         else: rigid_tag = 'Globally rigid'
         line_tag = '-'
         color_tag = '#1f77b4'
-    else: 
+        W_r = Ws[0]
+        W_n = Ws[0]
+    elif rigid_arg == 'n': 
         if config.args.dim == 3: rigid_tag = 'Nonrigid'
         else: rigid_tag = 'Minimally rigid'
         line_tag = '--'
         color_tag = '#ff7f0e'
+        W_r = Ws[1]
+        W_n = Ws[1]
+    else: 
+        rigid_tag = ''
+        line_tag = '-'
+        color_tag = '#000000'
+        W_r = Ws[0]
+        W_n = Ws[1]
 
     # plot parameters
-    N, dims, _ = np.shape(poses)
+    N, dims = np.shape(poses)[0:2]
 
     x_min = np.min(poses[:,0,:]) - 0.5 # minimum x to plot
     x_max = np.max(poses[:,0,:]) + 0.5 # maximum x to plot
@@ -136,7 +149,8 @@ def VisualFormation(poses: np.ndarray, step: int, W: np.ndarray, rigid_arg: str,
 
     # creating figure
     fig = plt.figure(f'Formation Step {step} {idx}', figsize=(16, 9))
-    fig.suptitle(fr'Robot Formation with Graph Edges{'\n'}{config.args.dim}-dimensional Formation, {rigid_tag}, $t = {plot_time} s$')
+    if rigid_arg == 'r' or rigid_arg == 'n': fig.suptitle(fr'Robot Formation with Graph Edges{'\n'}{config.args.dim}-dimensional Formation, {rigid_tag}, $t = {plot_time} s$')
+    else: fig.suptitle(fr'Desired Formation with Graph Edges{'\n'}{config.args.dim}-dimensional Formation')
 
     # plotting data
     if dims == 2: ax = fig.add_subplot(1, 1, 1) # for 2d plotting
@@ -146,16 +160,23 @@ def VisualFormation(poses: np.ndarray, step: int, W: np.ndarray, rigid_arg: str,
 
     for robot_idx in range(N): # for each robot
         for neighbor_idx in range(robot_idx + 1, N): # for each neighbor
-            if W[robot_idx,neighbor_idx] != 0: # if there is an edge
+            if W_r[robot_idx,neighbor_idx] != 0: # if there is an edge
                 if dims == 2:
-                    ax.plot(
-                        (poses[robot_idx,0,step], poses[neighbor_idx,0,step]), (poses[robot_idx,1,step], poses[neighbor_idx,1,step]), linestyle=line_tag, color=color_tag
-                    )
+                    if W_n[robot_idx,neighbor_idx] != 0:
+                        ax.plot(
+                            (poses[robot_idx,0,step], poses[neighbor_idx,0,step]), (poses[robot_idx,1,step], poses[neighbor_idx,1,step]), linestyle=line_tag, color=color_tag
+                        )
+                    else:
+                        ax.plot(
+                            (poses[robot_idx,0,step], poses[neighbor_idx,0,step]), (poses[robot_idx,1,step], poses[neighbor_idx,1,step]), linestyle=':', color=color_tag
+                        )
                 else:
                     ax.plot(
                         (poses[robot_idx,0,step], poses[neighbor_idx,0,step]), (poses[robot_idx,1,step], poses[neighbor_idx,1,step]), (poses[robot_idx,2,step], poses[neighbor_idx,2,step]), linestyle=line_tag, color=color_tag
                     )
-        if dims == 2: ax.scatter(poses[robot_idx,0,step], poses[robot_idx,1,step], s=200, facecolors='none', edgecolors='#000000', linewidths=1)
+        if dims == 2: 
+            ax.scatter(poses[robot_idx,0,step], poses[robot_idx,1,step], s=200, facecolors='none', edgecolors='#000000', linewidths=1)
+            ax.text(poses[robot_idx,0,step] + 0.08, poses[robot_idx,1,step] - 0.04, robot_idx, color='#000000', weight='bold', fontsize=10, ha='center', va='center')
         else: ax.scatter(poses[robot_idx,0,step], poses[robot_idx,1,step], poses[robot_idx,2,step], s=200, facecolors='none', edgecolors='#000000', linewidths=1)
 
     ax.grid()
