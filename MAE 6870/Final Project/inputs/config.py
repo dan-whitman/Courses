@@ -17,7 +17,6 @@ position_gain = 10.0 # () gain for position tracking control
 control_gains = (0.2, 0.8) # () weights for formation control velocities / position control velocities (SUM TO 1.0)
 
 flex_period = 10.0 # (s) period for top agent to flex formation
-flex_range = 1.0 # (m) amplitude of formation flex
 flex_angle = np.pi / 2 # (rad) amplitude of rotational flex angle
 
 ##### FORMATION INPUTS (2D)
