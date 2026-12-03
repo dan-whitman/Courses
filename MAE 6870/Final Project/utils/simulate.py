@@ -7,7 +7,7 @@ from utils.graph import GraphWeight
 from utils.control import ControlSITotal
 
 ##### SIMULATION DESIRED POSITION FUNCTIONS (returns desired positions for given time step)
-def SimPositions(positions: np.ndarray, rotate_idx: tuple, hold_idx: tuple, step: int) -> list:
+def SimPositions(positions: np.ndarray, rotate_idx: tuple, hold_idx: tuple, step: int) -> list[int, np.ndarray]:
     # print(f'\n=====FINDING DESIRED POSITIONS=====')
 
     # input validation
