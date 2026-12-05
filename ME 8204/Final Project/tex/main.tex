@@ -1,0 +1,1283 @@
+%%%%% DOCUMENT CLASS
+\documentclass[12pt]{article}
+
+%%%%% IMPORTING PACKAGES
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{caption, subcaption}
+\usepackage{enumerate}
+\usepackage{matlab-prettifier}
+\usepackage{verbatim}
+\usepackage{array}
+\usepackage{mathtools}
+\usepackage{placeins}
+\usepackage{bbm}
+\usepackage{pdfpages}
+\usepackage{hyperref}
+\usepackage{titletoc}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{empheq}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{cancel}
+\usepackage{threeparttable}
+
+%%%%% CONFIGURING PACKAGE SETTINGS
+\geometry{letterpaper, margin=1in}
+\onehalfspacing
+\graphicspath{ {./Figures/} }
+\allowdisplaybreaks[1]
+\hypersetup{colorlinks=true, linkcolor=red, filecolor=magenta, urlcolor=blue}
+
+%%%%% CREATING CUSTOM COMMANDS
+\newcommand{\mainmatter}{\clearpage\setcounter{page}{1}\pagenumbering{arabic}}
+\newcommand{\appendixpagenumbering}{\clearpage\pagenumbering{arabic}\renewcommand{\thepage}{A-\arabic{page}}}
+\DeclareMathOperator{\sgn}{sgn}
+\DeclareMathOperator{\acos}{acos}
+\DeclareMathOperator{\atantwo}{atan2}
+\newcommand\innercontentsname[1]{%
+Contents for section~\ref{#1}}
+\newcolumntype{P}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{M}[1]{>{\centering\arraybackslash}m{#1}}
+\renewcommand\tabularxcolumn[1]{m{#1}}
+
+%%%%% DOCUMENT
+\begin{document}
+
+\begin{titlepage}
+\begin{center}
+    \vspace*{\fill}
+    {\Huge QBot-QArm Mobile Manipulator}\\
+    {\large Modeling, Simulation, and Control}
+
+    \vspace{4\baselineskip}
+    Daniel Whitman\\
+    Robotics: Analysis \& Control (ME8204)\\
+    05/11/2026
+
+    \vspace*{\fill}
+\end{center}
+\end{titlepage}
+
+\clearpage
+\pagenumbering{gobble}
+\section*{Abstract}
+\noindent In this project, a constrained robotic system was kinematically and dynamically simulated to follow a desired trajectory. The system consisted of a Quanser QBot Platform with a mounted Quanser QArm Mini mounted on the rear. While the system has 7 generalized coordinates, the differential drive nature of the QBot imposes a constraint that must be accounted for, reducing the total number of controllable degrees of freedom to 6. The system was modeled both kinematically using DH formulation and dynamically using Lagrangian mechanics, and a nonlinear sliding mode controller was created to determine the required control efforts of the system. In simulation, while the QBot was able to follow its desired trajectory in $x$ and $y$, the constraint and lack of control over $\phi$ caused error in the final end effector position. To remedy this, the trajectory could either be redesigned such that the kinematics acknowledge the QBot Platform constraint, or the orientation of the end effector can be relaxed such that it only needs to follow a given position.
+
+\mainmatter
+\section{Introduction to the Robot}
+The objective of this project is to kinematically and dynamically model a robotic system and to apply a nonlinear control algorithm that allows the robot to follow a desired trajectory and ``perform'' a desired task. The robotic system for this project consists of two robots: (1) a Quanser QBot Platform and (2) a Quanser QArm Mini mounted on the rear of (1). Figure \ref{fig:qbotQArm} displays an image of the system.
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.5\textwidth]{Figures/QBot-QArm Photo.jpg}
+    \captionsetup{justification=centering}
+    \caption{QBot and QArm robotic system.}
+    \label{fig:qbotQArm}
+\end{figure}
+
+The QBot is a differential drive mobile robot that has 2 degrees of freedom, and the QArm is a robotic arm with 4 degrees of freedom. Therefore, the total degrees of freedom for this system is 6, so, in theory, it can attain full orientational and positional control of the end effector. However, due to the orientation of the QArm joints, this turns out to be untrue, as three of the joints share parallel axes, thus limiting the robot's ability to assume certain poses. However, for the case of this project, the robot will be able to assume all desired posed during the planned trajectory, so no effort was used to add robustness into the control code by detecting for singular configurations or unobtainable poses, aside from ensuring that all inverse kinematic solutions are within the join constraints of the robot.
+
+All corresponding code for the modeling, control, and simulation for this project will be provided alongside this report for reference.
+
+\section{Forward Kinematic Modeling}
+To formulate the forward kinematics of the robotic system, the DH method was used. For this modeling, we will consider the 7 generalized coordinates of
+\begin{align}\label{eqn:q}
+    q&=\begin{pmatrix}
+        x & y & \phi & \theta_1 & \theta_2 & \theta_3 & \theta_4
+    \end{pmatrix}^T
+\end{align}
+where $(x,y,\phi)$ is the position and orientation of the QBot Platform and $\theta_{1\dots 4}$ are the joint coordinates of the QArm Mini.
+
+The robotic kinematic model with all reference frames is given in Figure \ref{fig:kinematic_model}. These frames were constructed using the DH method of first placing the $z$-axis of all frames, followed by generating the $x$-axes. There is a universal frame given by $(x_u,y_u,z_u)$, the QBot COM frame given by $(x_Q,y_Q,z_Q)$, and the end effector frame given by $(x_e,y_e,z_e)$. The completed DH table for this system is given in Table \ref{tab:dh_table}.
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.6\textwidth]{Figures/Kinematic_Model.png}
+    \captionsetup{justification=centering}
+    \caption{Kinematic model of the robotic system.}
+    \label{fig:kinematic_model}
+\end{figure}
+
+\begin{table}[htb]
+    % \small
+    \centering
+    \begin{threeparttable}
+    \captionsetup{justification=centering}
+    \caption{DH table formulation of the robotic system reference frames}
+    % \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|M{0.1\textwidth}|M{0.1\textwidth}|M{0.1\textwidth}|M{0.1\textwidth}|M{0.1\textwidth}|}
+        \hline
+         & $\theta$ & $d$ & $a$ & $\alpha$\\\hline
+         Q $\rightarrow$ 0 & $\pi$ & 0 & $\ell_0$ & 0\\
+         0 $\rightarrow$ 1 & $\theta_1$ & $\ell_1$ & 0 & $\pi/2$\\
+         1 $\rightarrow$ 2 & $\theta_2$ & 0 & $\ell_2$ & 0\\
+         2 $\rightarrow$ 3 & $\theta_3$ & 0 & $\ell_3$ & 0\\
+         3 $\rightarrow$ 4 & $\theta_4$ & 0 & 0 & $\pi/2$\\
+         4 $\rightarrow$ e & 0 & $\ell_4$ & 0 & 0\\\hline
+    \end{tabular}
+    \begin{tablenotes}
+    \item[]{}
+    \end{tablenotes}
+    \label{tab:dh_table}
+    \end{threeparttable}
+\end{table}
+
+From the the DH Table (Table \ref{tab:dh_table}), we can obtain the transformation matrices $T_{i-1}^i$ between each of the references frames. From this, we can calculate the forward transformation from the QBot frame $(x_Q,y_Q,z_Q)$ to the end effector frame $(x_e,y_e,z_e)$ as
+\begin{align*}
+    T_Q^e&=T_Q^0T_0^1T_1^2T_2^3T_3^4T_4^e
+\end{align*}
+
+However, we need the end effector transformation with respect to the \textit{universal} frame $(x_u,y_u,z_u)$, which we can calculate as
+\begin{align*}
+    T_u^e&=T_u^QT_Q^e
+\end{align*}
+where we can define $T_u^Q$ as
+\begin{align}\label{eqn:Tuq}
+    T_u^Q&=\begin{pmatrix}
+        c_\phi & -s_\phi & 0 & x\\
+        s_\phi & c_\phi & 0 & y\\
+        0 & 0 & 1 & h_0\\
+        0 & 0 & 0 & 1
+    \end{pmatrix}
+\end{align}
+
+With that, we can obtain the symbolic form for the final forward kinematic transformation as
+\begin{align}\label{eqn:Tue}
+    T_u^e&=\begin{pmatrix}
+        -c_{234}c_{\phi 1} & -s_{\phi 1} & -s_{234}c_{\phi 1} & r_x\\
+        -c_{234}s_{\phi 1} & c_{\phi 1} & -s_{234}s_{\phi 1} & r_y\\
+        s_{234} & 0 & -c_{234} & r_z\\
+        0 & 0 & 0 & 1
+    \end{pmatrix}
+\end{align}
+with
+\begin{align}
+    r_x&=x-\ell_0c_\phi-c_{\phi 1}[\ell_3c_{23}+\ell_2c_2+\ell_4s_{234}]\label{eqn:Tue_rx}\\
+    r_y&=y-\ell_0s_\phi-s_{\phi 1}[\ell_3c_{23}+\ell_2c_2+\ell_4s_{234}]\label{eqn:Tue_ry}\\
+    r_z&=h_0+\ell_1+\ell_3s_{23}+\ell_2s_2-\ell_4c_{234}\label{eqn:Tue_rz}
+\end{align}
+
+As seen in (\ref{eqn:Tue}), the orientation/rotation element $R_{zy}\equiv0$, and as such, the system cannot obtain the full 6 degrees of freedom, as mentioned previously.
+
+
+\section{Inverse Kinematic Solutions}
+\subsection{Position}
+To solve the positional inverse kinematic problem, we will first assume that we know $x$ and $y$ in our system, which correspond to the position of the QBot. This assumption is reasonable as the QBot is a mobile robot that can be freely driven to any position that is required. However, as the QBot has two degrees of freedom, we can \textit{only} assume we know two values in its pose, not three, which excludes the assumption on $\phi$.
+
+From there, we can express the general form of the desired end effector transformation matrix as
+\begin{align}\label{eqn:TE}
+    T_E&=\begin{pmatrix}
+        n_x & o_x & a_x & p_x\\
+        n_y & o_y & a_y & p_y\\
+        n_z & 0 & a_z & p_z\\
+        0 & 0 & 0 & 1
+    \end{pmatrix}
+\end{align}
+and can find solutions to $T_u^e=T_E$ through direct comparison of (\ref{eqn:Tue}) and (\ref{eqn:Tue_rx})--(\ref{eqn:Tue_rz}) with (\ref{eqn:TE}). As we already assume we know $x$ and $y$, that leaves us with 5 unsolved generalized coordinates from $q$. To ensure that the position is always guaranteed, we \textit{must} use (\ref{eqn:Tue_rx})--(\ref{eqn:Tue_rz}) in the inverse solution, which leaves only 2 variables that can be solved for from the orientation elements. Therefore, we can find orientation solutions as
+\begin{align*}
+    s_{234}&=n_z & c_{234}&=-a_z\\
+    s_{\phi 1}&=-o_x & c_{\phi 1}&=o_y
+\end{align*}
+which give us the results of
+\begin{align}
+    \theta_2+\theta_3+\theta_4&=\atantwo(s_{234},c_{234})\label{eqn:th234}\\
+    \phi+\theta_1&=\atantwo(s_{\phi 1},c_{\phi 1})\label{eqn:phi1}
+\end{align}
+
+Now, to find the remaining three equations from the position elements, we will split the system as
+\begin{align*}
+    T_u^e&=T_u^1T_1^e
+\end{align*}
+where
+\begin{align}\label{eqn:T1e}
+    T_1^e&=\begin{pmatrix}
+        - & - & - & \ell_3c_{23}+\ell_2c_2+\ell_4s_{234}\\
+        - & - & - & \ell_3s_{23}+\ell_2s_2-\ell_4c_{234}\\
+        - & - & - & 0\\
+        0 & 0 & 0 & 1
+    \end{pmatrix}
+\end{align}
+
+We can now say that
+\begin{align}
+    T_E&=T_u^e=T_u^1T_1^e\nonumber\\
+    T_{1E}^e&=(T_u^1)^{-1}T_E\nonumber\\
+    T_{1E}^e&=\begin{pmatrix}
+        - & - & - & xc_{\phi 1}-p_xc_{\phi 1}-p_ys_{\phi 1}+ys_{\phi 1}-\ell_0c_1\\
+        - & - & - & p_z-\ell_1-h_0\\
+        - & - & - & p_yc_{\phi 1}-yc_{\phi 1}-p_xs_{\phi 1}+xs_{\phi 1}-\ell_0s_1\\
+        0 & 0 & 0 & 1
+    \end{pmatrix}\label{eqn:T1eE}
+\end{align}
+and solve by direct comparison of the resulting position elements of (\ref{eqn:T1e}) and (\ref{eqn:T1eE}).
+
+First, setting the $z$ positions equal:
+\begin{align*}
+    p_yc_{\phi 1}-yc_{\phi 1}-p_xs_{\phi 1}+xs_{\phi 1}-\ell_0s_1&=0\\
+    c_{\phi 1}(p_y-y)+s_{\phi 1}(x-p_x)-\ell_0s_1&=0\\
+    s_1&=\frac{c_{\phi 1}(p_y-y)+s_{\phi 1}(x-p_x)}{\ell_0}
+\end{align*}
+and
+\begin{align*}
+    c_1&=\pm\sqrt{1-s_1^2}
+\end{align*}
+so
+\begin{align}\label{eqn:th1}
+    \Aboxed{\theta_1&=\atantwo(s_1,c_1)}
+\end{align}
+which gives us two possible solutions thus far.
+
+Now, we can use the $y$ and $x$ position equations to find the remaining variables. So,
+\begin{align*}
+    \ell_3s_{23}+\ell_2s_2-\ell_4c_{234}&=p_z-\ell_1-h_0\\
+    \ell_3c_{23}+\ell_2c_2+\ell_4s_{234}&=xc_{\phi 1}-p_xc_{\phi 1}-p_ys_{\phi 1}+ys_{\phi 1}-\ell_0c_1\\
+    \\
+    \ell_3s_{23}+\ell_2s_2&=p_z-\ell_1-h_0+\ell_4c_{234}=A\\
+    \ell_3c_{23}+\ell_2c_2&=xc_{\phi 1}-p_xc_{\phi 1}-p_ys_{\phi 1}+ys_{\phi 1}-\ell_0c_1-\ell_4s_{234}=B
+\end{align*}
+and squaring and adding gives
+\begin{align*}
+        \ell_3^2s_{23}^2+2\ell_3\ell_2s_{23}s_2+\ell_2^2s_2^2+\ell_3^2c_{23}^2+2\ell_3\ell_2c_{23}c_2+\ell_2^2c_2^2&=A^2+B^2\\
+        2\ell_3\ell_2[c_{23}c_2+s_{23}s_2]+\ell_3^2+\ell_2^2&=A^2+B^2\\
+        c_3&=\frac{A^2+B^2-\ell_3^2-\ell_2^2}{2\ell_3\ell_2}
+\end{align*}
+so
+\begin{align}\label{eqn:th3}
+    \Aboxed{\theta_3&=\pm\acos(c_3)}
+\end{align}
+which gives another two possible solutions to the problem.
+
+Now, we can solve for $\theta_2$ by establishing a $2\times2$ system:
+\begin{align*}
+    \ell_3c_{23}+\ell_2c_2&=B\\
+    \ell_3s_{23}+\ell_2s_2&=A\\
+    \\
+    \ell_3c_2c_3-\ell_3s_2s_3+\ell_2c_2&=B\\
+    \ell_3s_2c_3+\ell_3c_2s_3+\ell_2s_2&=A\\
+\end{align*}
+which can be assembled into a matrix as
+\begin{align*}
+    \begin{pmatrix}
+        \ell_3c_3+\ell_2 & -\ell_3s_3\\
+        \ell_3s_3 & \ell_3c_3+\ell_2
+    \end{pmatrix}\begin{pmatrix}
+        c_2\\s_2
+    \end{pmatrix}&=\begin{pmatrix}
+        B\\A
+    \end{pmatrix}\\
+    \begin{pmatrix}
+        c_2\\s_2
+    \end{pmatrix}&=\begin{pmatrix}
+        \ell_3c_3+\ell_2 & -\ell_3s_3\\
+        \ell_3s_3 & \ell_3c_3+\ell_2
+    \end{pmatrix}^{-1}\begin{pmatrix}
+        B\\A
+    \end{pmatrix}\\
+    \begin{pmatrix}
+        c_2\\s_2
+    \end{pmatrix}&=\frac{1}{2\ell_3\ell_2c_3+\ell_3^2+\ell_2^2}\begin{pmatrix}
+        \ell_3c_3+\ell_2 & \ell_3s_3\\
+        -\ell_3s_3 & \ell_3c_3+\ell_2
+    \end{pmatrix}\begin{pmatrix}
+        B\\A
+    \end{pmatrix}
+\end{align*}
+which gives the result of
+\begin{align*}
+    c_2&=\frac{(\ell_3c_3+\ell_2)B+(\ell_3s_3)A}{2\ell_3\ell_2c_3+\ell_3^2+\ell_2^2}\\
+    s_2&=\frac{(-\ell_3s_3)B+(\ell_3c_3+\ell_2)A}{2\ell_3\ell_2c_3+\ell_3^2+\ell_2^2}
+\end{align*}
+and
+\begin{align}\label{eqn:th2}
+    \Aboxed{\theta_2&=\atantwo(s_2,c_2)}
+\end{align}
+
+Finally, we can arrive at the final solution for $\phi$ by combining (\ref{eqn:phi1}) with (\ref{eqn:th1}) and the final solution for $\theta_4$ by combining (\ref{eqn:th234}) with (\ref{eqn:th2}) and (\ref{eqn:th3}) as
+\begin{align}
+    \Aboxed{\theta_4&=\atantwo(s_{234},c_{234})-\theta_2-\theta_3}\\
+    \Aboxed{\phi&=\atantwo(s_{\phi 1},c_{\phi 1})-\theta_1}
+\end{align}
+
+In total, there are \textbf{four} different solutions to each inverse kinematic problem, ignoring joint constraints. Two are from the solution to $\theta_1$ and two are from the solution to $\theta_3$. However, in this formulation, there are no singularities that must be accounted for.
+
+\subsection{Velocity and Acceleration}
+\subsubsection{The Jacobian}
+To solve the velocity and acceleration problems, we must first derive Jacobian ($J$) for the end effector frame. The Jacobian will be split into two parts, the positional Jacobian $(J_r)$ and the rotational Jacobian $(J_\omega)$. A full derivation of the Jacobian elements is given in Appendix \ref{app:jacobian}, but this section will still walk through the broad strokes.
+
+To begin, to find the positional Jacobian $(J_r)$, we will differentiate the $x$, $y$, and $z$ positional components of $T_u^e$ (\ref{eqn:Tue_rx})--(\ref{eqn:Tue_rz}) with respect to $q$ (\ref{eqn:q}) as
+\begin{align}\label{eqn:Jr}
+    J_r&=\begin{pmatrix}\frac{\partial x_e}{\partial q}\\
+    \frac{\partial y_e}{\partial q}\\ \frac{\partial z_e}{\partial q}
+    \end{pmatrix}
+\end{align}
+which results in a $3\times7$ matrix.
+
+To find the rotational Jacobian $(J_\omega)$, we first construct the rotational Jacobian $(J_{\omega_u})$ in the \textit{universal} frame by concatenating the $z$-axes from each frame $T_u^{i-1}$ for each rotational coordinate in $q$ as
+\begin{align}\label{eqn:Jwu}
+    J_{\omega_u}&=\begin{pmatrix}
+        0 & 0 & z_u^Q & z_u^0 & z_u^1 & z_u^2 & z_u^3
+    \end{pmatrix}
+\end{align}
+which is also a $3\times7$ matrix. This allows us to find the angular velocities around the \textit{universal} frame as
+\begin{align*}
+    \omega_u^e&=J_{\omega_u}\dot q
+\end{align*}
+
+Now, we can transform into the end effector frame by using the rotation matrix $(R_u^e)$ as
+\begin{align*}
+    \omega_e^e&=(R_u^e)^T\omega_u^e\\
+    \omega_e^e&=(R_u^e)^TJ_{\omega_u}\dot q\\
+    \omega_e^e&=J_\omega\dot q
+\end{align*}
+so
+\begin{align}\label{eqn:Jw}
+    J_\omega&=(R_u^e)^TJ_{\omega_u}
+\end{align}
+
+Finally, we have our complete end effector Jacobian as
+\begin{align}\label{eqn:J}
+    J&=\begin{pmatrix}
+        J_r\\J_\omega
+    \end{pmatrix}_{6\times7}
+\end{align}
+
+\subsubsection{Problem Solutions}
+With the complete end effector Jacobian in (\ref{eqn:J}), we can calculate the end effector cartesian velocities as
+\begin{align*}
+    V_c&=J\dot q
+\end{align*}
+
+However, for control purposes, we assume that we already know $\dot x$ and $\dot y$ from the QBot as it can be driven in any way. Therefore, we can split out system as
+\begin{align}
+    V_c&=\begin{pmatrix}
+        1 & 0 & \cdots\\0 & 1 & \cdots\\
+        0 & 0 & \cdots\\\ \vdots & & \ddots
+    \end{pmatrix}\begin{pmatrix}
+        \dot x\\ \dot y\\ \vdots
+    \end{pmatrix}\nonumber\\
+    V_c&=\begin{pmatrix}
+        \dot x\\ \dot y\\0\\0\\0\\0\\0
+    \end{pmatrix}+J'\dot q'\nonumber\\
+    V_c&=V_B+J'\dot q'\label{eqn:velprob}
+\end{align}
+where $V_B$ is the known cartesian linear velocities of the QBot platform, $J'$ is the reduced $6\times5$ Jacobian, and $\dot q'$ is the reduced generalized coordinate vector
+\begin{align*}
+    \dot q'&=\begin{pmatrix}
+        \dot\phi & \dot\theta_1 & \dot\theta_2 & \dot\theta_3 & \dot\theta_4
+    \end{pmatrix}^T
+\end{align*}
+
+Therefore, to solve the inverse velocity problem, we have
+\begin{align*}
+    J'\dot q'&=V_c-V_B
+\end{align*}
+but as $J'\in\mathbb R^{6\times5}$, it is not directly invertible. So, to remedy this, we take the pseudo-inverse as
+\begin{align*}
+    J'^TJ'\dot q'&=J'^T(V_c-V_B)
+\end{align*}
+so
+\begin{align}\label{eqn:qdsolve}
+    \Aboxed{\dot q'&=(J'^TJ')^{-1}J'^T(V_c-V_B)}
+\end{align}
+
+Now, to find the cartesian accelerations of the end effector, we differentiate (\ref{eqn:velprob}) with respect to time as
+\begin{align*}
+    \frac{d}{dt}\left(V_c\right)&=\frac{d}{dt}\left(V_B+J'\dot q'\right)\\
+    A_c&=A_B+\dot J'\dot q'+J'\ddot q'
+\end{align*}
+where $A_c$ is the cartesian accelerations and $A_B$ now gives the linear QBot accelerations $\ddot x$ and $\ddot y$.
+
+To calculate $\dot J'$, we employ the chain rule as
+\begin{align*}
+    \frac{d}{dt}J'&=\frac{\partial J'}{\partial q'}\dot q'\\
+    \frac{d}{dt}J'&=\frac{\partial J'}{\partial\dot\phi}\dot\phi+\frac{\partial J'}{\partial\dot\theta_1}\dot\theta_1+\cdots+\frac{\partial J'}{\partial\dot\theta_4}\dot\theta_4
+\end{align*}
+
+With all components, we can solve the inverse acceleration problem by also using the pseudo inverse of the Jacobian as
+\begin{align*}
+    J'\ddot q'&=A_c-A_B-\dot J'\dot q'\\
+    J'^TJ'\ddot q'&=J'^T(A_c-A_B-\dot J'\dot q')
+\end{align*}
+so
+\begin{align}\label{eqn:qddsolve}
+    \Aboxed{\ddot q'&=(J'^TJ')^{-1}J'^T(A_c-A_B-\dot J'\dot q')}
+\end{align}
+
+
+\section{Dynamic Equations of Motion}
+To derive the equations of motion for this system, Lagrangian construction was used. For this, we must first find the transformation matrix from the universal frame $(x_u,y_u,z_u)$ to each center of mass of the robot bodies, denoted by $T_u^{c_i}$. For this, we expand upon the DH table given in Table \ref{tab:dh_table} to include the frames of each center of mass, as shown in Table \ref{tab:dh_table_COM}.
+
+\begin{table}[htb]
+    % \small
+    \centering
+    \begin{threeparttable}
+    \captionsetup{justification=centering}
+    \caption{DH table formulation of the robotic system reference frames}
+    % \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|M{0.1\textwidth}|M{0.1\textwidth}|M{0.1\textwidth}|M{0.1\textwidth}|M{0.1\textwidth}|}
+        \hline
+         & $\theta$ & $d$ & $a$ & $\alpha$\\\hline
+         Q $\rightarrow$ 0 & $\pi$ & 0 & $\ell_0$ & 0\\
+         0 $\rightarrow$ $c_1$ & $\theta_1$ & $l_{c_1}$ & 0 & $\pi/2$\\
+         0 $\rightarrow$ 1 & $\theta_1$ & $\ell_1$ & 0 & $\pi/2$\\
+         1 $\rightarrow$ $c_2$ & $\theta_2$ & 0 & $\ell_{c_2}$ & 0\\
+         1 $\rightarrow$ 2 & $\theta_2$ & 0 & $\ell_2$ & 0\\
+         2 $\rightarrow$ $c_3$ & $\theta_3$ & 0 & $\ell_{c_3}$ & 0\\
+         2 $\rightarrow$ 3 & $\theta_3$ & 0 & $\ell_3$ & 0\\
+         3 $\rightarrow$ 4 & $\theta_4$ & 0 & 0 & $\pi/2$\\
+         4 $\rightarrow$ $c_4$ & 0 & $\ell_{c_4}$ & 0 & 0\\\
+         4 $\rightarrow$ e & 0 & $\ell_4$ & 0 & 0\\\hline
+    \end{tabular}
+    \begin{tablenotes}
+    \item[]{}
+    \end{tablenotes}
+    \label{tab:dh_table_COM}
+    \end{threeparttable}
+\end{table}
+
+Using Table \ref{tab:dh_table_COM}, we can get each transformation matrix by using (\ref{eqn:Tuq}) as
+\begin{align*}
+    T_u^{c_i}&=T_u^QT_Q^{c_i}
+\end{align*}
+where $T_u^{c_Q}\equiv T_u^Q$.
+
+\subsection{Deriving the Lagrangian}
+Next, we need to define our Lagrangian $\mathcal L$, which in this system can be found as
+\begin{align}\label{eqn:Lgen}
+    \mathcal L&=K-V
+\end{align}
+with $K$ being the total kinetic energy and $V$ being the total potential energy. Let us begin with the potential energy.
+
+The kinetic energy of each body is given as
+\begin{align*}
+    V_i&=m_ig^Tr_{c_i}
+\end{align*}
+where $g^T=(0\ 0\ g)^T$ is our gravity vector in the universal frame and $r_{c_i}$ is the position vector from $T_u^{c_i}$. From this, we can calculate the total potential energy as
+\begin{align}\label{eqn:V}
+    V&=\sum_im_ig^Tr_{c_i}
+\end{align}
+
+Next, we will find the \textit{translational} portion of the kinetic energy, $K_r$. The translational kinetic energy of each body is given as
+\begin{align*}
+    K_{r_i}&=\frac12m_i\dot r_{c_i}^T\dot r_{c_i}
+\end{align*}
+
+To find $r_{c_i}$ computationally, we will take advantage of the chain rule such that
+\begin{align*}
+    \dot r_{c_i}&=\frac{\partial r_{c_i}}{\partial q}\dot q
+\end{align*}
+
+Now, the total translational kinetic energy is found as 
+\begin{align}\label{eqn:Kr}
+    K_r&=\sum_i\frac12m_i\dot r_{c_i}^T\dot r_{c_i}
+\end{align}
+
+Finally, we must derive the \textit{rotational} kinetic energy of the system, $K_\omega$. The rotational kinetic energy of each body is given as
+\begin{align*}
+    K_{\omega_i}&=\frac12\omega_{c_i}^{c_iT}I_i^i\omega_{c_i}^{c_i}
+\end{align*}
+where $\omega_{c_i}^{c_i}$ is the angular velocity vector in each bodies own reference frame and $I_i^i$ is the inertia matrix in each bodies own reference frame.
+
+To calculate $\omega_{c_i}^{c_i}$ for each body, we first find the angular velocity with respect to the universal frame with (\ref{eqn:Jwu})\footnote{We can reuse this universal Jacobian as each body frame shares its $z$ axis with its respective coordinate frame.} as
+\begin{align*}
+    \omega_u^{c_i}&=J_{\omega_u}(:,1:i)\dot q(1:i) & \forall i\in\{c_Q,c_1,c_2,c_3,c_4\}
+\end{align*}
+which means that we take only portions of $J_{\omega_u}$ and $\dot q$ for each angular velocity vector up to the generalized coordinates representing $T_u^{c_i}$. For example, $\omega_u^{c_Q}$ and $\omega_u^{c_2}$ are given as
+\begin{align*}
+    \omega_u^{c_Q}&=\begin{pmatrix}
+        0 & 0 & 0\\0 & 0 & 0\\0 & 0 & 1
+    \end{pmatrix}\begin{pmatrix}
+        \dot x\\ \dot y\\ \dot\phi
+    \end{pmatrix} & \omega_u^{c_2}&=\begin{pmatrix}
+        0 & 0 & 0 & 0 & -s_{\phi 1}\\0 & 0 & 0 & 0 & c_{\phi 1}\\0 & 0 & 1 & 1 & 0
+    \end{pmatrix}\begin{pmatrix}
+        \dot x\\ \dot y\\ \dot\phi\\ \dot\theta_1\\ \dot\theta_2
+    \end{pmatrix}
+\end{align*}
+
+Now, we can convert to each body frame as
+\begin{align*}
+    \omega_{c_i}^{c_i}&=(R_u^{c_i})^T\omega_u^{c_i}
+\end{align*}
+and find the total rotational kinetic energy as
+\begin{align}\label{eqn:Kw}
+    K_\omega&=\sum_i\frac12\omega_{c_i}^{c_iT}I_i^i\omega_{c_i}^{c_i}
+\end{align}
+
+With all of the energies for the system discovered, we can formulate the Lagrangian using (\ref{eqn:V}), (\ref{eqn:Kr}), and (\ref{eqn:Kw}) as
+\begin{align}
+    \mathcal L&=K_r+K_\omega-V\nonumber\\
+    \mathcal L&=\sum_i\frac12m_i\dot r_{c_i}^Tr_{c_i}+\sum_i\frac12\omega_{c_i}^{c_iT}I_i^i\omega_{c_i}^{c_i}-\sum_im_ig^Tr_{c_i}\label{eqn:L}
+\end{align}
+
+\subsection{Implementing the Constraint}
+Before we can produce the equations of motion, we must first consider the \textit{constraint} that arises from the differential drive mobile robot. As it is not an omni-directional system, its local $y$-axis velocity $v_y$ is constrained as
+\begin{align*}
+    v_y&=\ell_c\dot\phi
+\end{align*}
+
+To get this in a more useful form in terms of generalized coordinates, we transform $v_y$ as
+\begin{align*}
+    \begin{pmatrix}
+        v_x\\v_y
+    \end{pmatrix}&=\begin{pmatrix}
+        c_\phi & s_\phi\\-s_\phi & c_\phi
+    \end{pmatrix}\begin{pmatrix}
+        \dot x\\ \dot y
+    \end{pmatrix}
+\end{align*}
+so our new constraint becomes
+\begin{align*}
+    -s_\phi\dot x+c_\phi\dot y&=\ell_c\dot\phi\\
+    -s_\phi\dot x+c_\phi\dot y-\ell_c\dot\phi&=0
+\end{align*}
+
+We will represent this constraint as
+\begin{align}\label{eqn:constraint}
+    \Phi\dot q&=0
+\end{align}
+with
+\begin{align}\label{eqn:Phi}
+    \Phi&=\begin{pmatrix}
+        -s_\phi & c_\phi & -\ell_c & 0 & 0 & 0 & 0
+    \end{pmatrix}
+\end{align}
+
+We must now find the acceleration constraint equation by taking the derivative as
+\begin{align*}
+    \frac{d}{dt}\Phi\dot q&=0
+\end{align*}
+so
+\begin{align}
+    \frac{\partial(\Phi\dot q)}{\partial\dot q}\ddot q+\frac{\partial(\Phi\dot q)}{\partial q}\dot q&=0\nonumber\\
+    \Phi\ddot q+(\Phi\dot q)_q\dot q&=0\label{eqn:constraint_acc}
+\end{align}
+where
+\begin{align*}
+    (\Phi\dot q)_q\dot q&=\begin{pmatrix}
+        0 & 0 & -c_\phi\dot x-s_\phi\dot y & 0 & 0 & 0 & 0
+    \end{pmatrix}\dot q\nonumber\\
+    (\Phi\dot q)_q\dot q&=-c_\phi\dot x\dot\phi-s_\phi\dot y\dot\phi
+\end{align*}
+so, expanding all terms in (\ref{eqn:constraint_acc}), we have
+\begin{align}\label{eqn:constraint_acc_expand}
+    -s_\phi\ddot x+c_\phi\ddot y-\ell_c\ddot\phi-c_\phi\dot x\dot\phi-s_\phi\dot y\dot\phi&=0
+\end{align}
+
+\subsection{Completing the Equations of Motion}
+Finally, we can find the total equations of motion by using the Euler-Lagrange formulation such that for each generalized coordinate,
+\begin{align*}
+    \frac{d}{dt}\left(\frac{\partial\mathcal L}{\partial\dot q_i}\right)-\frac{\partial\mathcal L}{\partial q_i}+\Phi_i\lambda&=\tau_i-b_i\dot q_i
+\end{align*}
+where $\tau_i$ is the generalized force and $b_i$ is the friction coefficient.
+
+The total system then becomes, with (\ref{eqn:constraint_acc}),
+\begin{empheq}[box=\fbox]{align}\label{eqn:eqn_motions}
+    \frac{d}{dt}\left(\frac{\partial\mathcal L}{\partial\dot q}\right)^T-\left(\frac{\partial\mathcal L}{\partial q}\right)^T+\Phi^T\lambda&=\tau-B\dot q\\
+    \Phi\ddot q+(\Phi\dot q)_q\dot q&=0\nonumber
+\end{empheq}
+where $B$ represents the diagonal matrix of friction coefficients of each coordinate.
+
+However, a more useful way to represent this system for control derivation would be as
+\begin{align}\label{eqn:eqn_motions_matrix}
+    \begin{pmatrix}
+        M(q) & \Phi^T\\ \Phi & 0
+    \end{pmatrix}\begin{pmatrix}
+        \ddot q\\\lambda
+    \end{pmatrix}+\begin{pmatrix}
+        C(q,\dot q)+G\\
+        (\Phi\dot q)_q\dot q
+    \end{pmatrix}&=\begin{pmatrix}
+        \tau\\0
+    \end{pmatrix}
+\end{align}
+where we calculate each term as
+\begin{align*}
+    M(q)&=\frac{\partial}{\partial\dot q}\left(\frac{\partial K}{\partial\dot q}\right)^T & C(q,\dot q)&=\frac{\partial}{\partial q}\left(\frac{\partial K}{\partial\dot q}\right)^T\dot q-\left(\frac{\partial K}{\partial q}\right)^T+B\dot q & G&=\left(\frac{\partial V}{\partial q}\right)^T
+\end{align*}
+
+\section{Control Law Formulation}
+To obtain a control law, we must first put our system of equations from (\ref{eqn:eqn_motions_matrix}) into the general non-linear form
+\begin{align}\label{eqn:cont_form}
+    \tilde{\ddot q}&=f+u
+\end{align}
+
+To do so, we must reduce the $8\times1$ system of equations into a $6\times1$ system of equations, as we only have 6 controllable degrees of freedom. A full derivation of the controller form is given in Appendix \ref{app:control}, but first, $\lambda$ is eliminated using the equation of motion for $\ddot\phi$ through solving for it and substituting into the other equations, then the constraint equation is eliminated by solving for $\ddot\phi$ and substituting into the other equations. These two substitutions reduce the system by 2 degrees, thus resulting in the controller form that we desire (after some simplification). In this form, we have
+\begin{align}\label{eqn:system_vals}
+    \tilde{\ddot q}&=\begin{pmatrix}
+        \ddot x\\ \ddot y\\ \ddot \theta_{1\cdots4}
+    \end{pmatrix} & f&=M_T^{-1}(-C_T-G_T) & u&=M_T^{-1}\tilde\tau & \tilde\tau&=\begin{pmatrix}
+        u_x\\u_y\\\tau_\theta
+    \end{pmatrix}
+\end{align}
+with $M_T$, $C_T$, and $G_T$ being the newly generated $M$, $C$, and $G$ matrices/vectors from the controller form simplification.
+
+\subsection{Sliding Mode Control}
+A sliding mode controller will be used for the control of this system. To develop this controller, we want to ensure that the errors of the system when compared to our desired trajectory tend to zero. So, let us define the errors as
+\begin{align*}
+    e&=\tilde q-\tilde q_d & \dot e&=\tilde{\dot q}-\tilde{\dot q}_d & \ddot e&=\tilde{\ddot q}-\tilde{\ddot q}_d
+\end{align*}
+where $\tilde q_d$, $\tilde{\dot q}_d$, and $\tilde{\ddot q}_d$ are the desired positional, velocity, and acceleration trajectories. We will develop these later, but for now, we will assume they are known and given.
+
+With these errors, the system we wish to control then becomes
+\begin{align}\label{eqn:cont_system}
+    \ddot e&=-\tilde{\ddot q}_d+f+u
+\end{align}
+
+In sliding mode control, we develop a control surface such that any state on that surface will ``slide'' to the origin, thus causing the error to approach zero. Let us define our surface as
+\begin{align}\label{eqn:S}
+    S&=\dot e+\lambda e
+\end{align}
+where $\lambda$ is a control parameter that dictates how quickly the state approaches the origin. Now, we can take its time derivative as
+\begin{align*}
+    \dot S&=\ddot e+\lambda\dot e
+\end{align*}
+and substitute in (\ref{eqn:cont_system}):
+\begin{align}\label{eqn:Sd}
+    \dot S&=-\tilde{\ddot q}_d+f+u+\lambda\dot e
+\end{align}
+
+In sliding mode control, we must meet the \textit{reaching criterion}, which ensures that all states not on the surface $S$ will eventually ``reach'' the surface so that sliding may begin. This criteria states that
+\begin{align*}
+    S_i\dot S_i\leq-\eta|S_i|
+\end{align*}
+which is an element-wise representation of the system, with $\eta$ being another control parameter that dictates how quickly the state will reach the surface. We can now substitute in (\ref{eqn:Sd}) to find that
+\begin{align*}
+    S_i(-\tilde{\ddot q}_d+f+u+\lambda\dot e)_i\leq-\eta|S_i|
+\end{align*}
+
+Finally, let us design our controller to ensure this reaching criterion. Let us make
+\begin{align}\label{eqn:usgn}
+    u&=\tilde{\ddot q}_d-\hat f-\lambda\dot e-k\sgn(S)
+\end{align}
+where $\hat f$ is our model of the dynamical system\footnote{In simulation, the $\hat f\equiv f$, but for generality, we will assume they are different.} and $k$ is another parameter. With this controller, our reaching criterion is
+\begin{align*}
+    S_i(-\tilde{\ddot q}_d+f+\tilde{\ddot q}_d-\hat f-\lambda\dot e-k\sgn(S)+\lambda\dot e)_i\leq-\eta|S_i|\\
+    S_i(f-\hat f-k\sgn(S))_i\leq-\eta|S_i|\\
+    S_i(f-\hat f)_i-k_i|S_i|\leq-\eta|S_i|
+\end{align*}
+
+Finally, to ensure this is \textit{always} met, we need $k$ to dominate $(f-\hat f)$, so to guarantee this, let us say that
+\begin{align*}
+    |f-\hat f|\leq F\\
+\end{align*}
+where $F\geq0$ is some function. If we do this, we can say that
+\begin{align*}
+    S_iF_i-k_i|S_i|\leq-\eta|S_i|
+\end{align*}
+and, if
+\begin{align*}
+    k_i&=\eta+F_i
+\end{align*}
+we have
+\begin{align*}
+    \begin{cases}
+        |S_i|F_i-(\eta+F_i)|S_i|\leq-\eta|S_i|\rightarrow-\eta|S_i|\leq-\eta|S_i| & S_i\geq0\\
+        -|S_i|F_i-(\eta+F_i)|S_i|\leq-\eta|S_i|\rightarrow(-\eta-2F_i)|S_i|\leq-\eta|S_i| & S_i<0
+    \end{cases}
+\end{align*}
+which is met in both cases.
+
+Therefore, our controller in (\ref{eqn:usgn}) then becomes
+\begin{align}\label{eqn:uF}
+    u&=\tilde{\ddot q}_d-\hat f-\lambda\dot e-(\eta+F)\sgn(S)
+\end{align}
+
+But what should we call $F$? In reality, we don't know the precise value of $f$, only $\hat f$, so we can't say $F=|f-\hat f|$. However, we can estimate some \textit{error bound} $\delta$ that our model always falls within such that
+\begin{align*}
+    |f-\hat f|\leq F=\delta|\hat f|
+\end{align*}
+such that $u$ is now
+\begin{align}\label{eqn:udelta}
+    u&=\tilde{\ddot q}_d-\hat f-\lambda\dot e-(\eta+
+    \delta|\hat f|)\sgn(S)
+\end{align}
+
+A final adjustment to be made to this controller is to eliminate the $\sgn$ function. This function causes discontinuities around the control surface, which can cause chattering behavior in the response. Therefore, we can approximate $\sgn(S)$ as $\tanh(S/\epsilon)$ where $\epsilon$ is another control gain that affects the accuracy of the final system.
+
+With that, substituting in (\ref{eqn:S}), our controller becomes
+\begin{align}\label{eqn:ufinal}
+    \Aboxed{u&=\tilde{\ddot q}_d-\hat f-\lambda\dot e-(\eta+
+    \delta|\hat f|)\tanh\left(\frac{\dot e+\lambda e}{\epsilon}\right)}
+\end{align}
+with gains $\lambda$, $\eta$, $\delta$, and $\epsilon$.
+
+\subsection{Extracting Motor Torques}
+Our controller in (\ref{eqn:ufinal}) gives us the generalized control efforts for our system to follow our desired trajectory. However, in a physical system, these efforts are not meaningful and must be converted into appropriate motor torques. From (\ref{eqn:system_vals}) we have that
+\begin{align*}
+    u&=M_T^{-1}\tilde\tau
+\end{align*}
+
+Therefore, we can solve for $\tilde\tau$ as
+\begin{align*}
+    \begin{pmatrix}
+        u_x\\u_y\\\tau_\theta
+    \end{pmatrix}=\tilde\tau&=M_Tu
+\end{align*}
+
+Within this solution, $\tau_\theta$ gives the required QArm joint torques. However, we must now convert $u_x$ and $u_y$ into appropriate QBot wheel torques. To do this, we have that (from Appendix \ref{app:control})
+\begin{align*}
+    u_x&=f_x-s_\phi\left(\frac{\tau_\phi}{\ell_c}\right)\\ 
+    u_y&=f_y+c_\phi\left(\frac{\tau_\phi}{\ell_c}\right)
+\end{align*}
+where $f_x$ and $f_y$ are the QBot translational forces in the universal frame and $\tau_\phi$ is the torque about its COM. We can convert these forces into local QBot forces $f$ and $\tau_\phi$ as
+\begin{align*}
+    u_x&=fc_\phi-s_\phi\left(\frac{\tau_\phi}{\ell_c}\right)\\
+    u_y&=fs_\phi+c_\phi\left(\frac{\tau_\phi}{\ell_c}\right)\\
+    \\
+    \begin{pmatrix}
+        u_x\\u_y
+    \end{pmatrix}&=\begin{pmatrix}
+        c_\phi & -s_\phi\\s_\phi & c_\phi
+    \end{pmatrix}\begin{pmatrix}
+        f\\\tau_\phi/\ell_c
+    \end{pmatrix}\\
+    \begin{pmatrix}
+        f\\\tau_\phi/\ell_c
+    \end{pmatrix}&=\begin{pmatrix}
+        c_\phi & s_\phi\\-s_\phi & c_\phi
+    \end{pmatrix}\begin{pmatrix}
+        u_x\\u_y
+    \end{pmatrix}
+\end{align*}
+so
+\begin{align*}
+    f&=c_\phi u_x+s_\phi u_y & \tau_\phi&=\ell_c(-s_\phi u_x+c_\phi u_y)
+\end{align*}
+
+Now, we can find these values in terms of the right and left wheel forces $(f_R,f_L)$ as
+\begin{align*}
+    f&=f_R+f_L & \tau_\phi&=\frac{\ell_b}{2}(f_R-f_L)
+\end{align*}
+where $\ell_b$ is the wheel base length. Now, given a wheel diameter of $d_w$, these relations become
+\begin{align*}
+    f&=\frac{2}{d_w}(\tau_R+\tau_L) & \tau_\phi&=\frac{2\ell_b}{2d_w}(\tau_R-\tau_L)
+\end{align*}
+where $\tau_R$ and $\tau_L$ are our desired wheel torques.
+
+Finally, we can arrive at the useful wheel torques for QBot as
+\begin{align*}
+    \tau_R&=\frac{d_w}{4}(f+\frac{2\tau_\phi}{\ell_b}) & \tau_L&=\frac{d_w}{4}(f-\frac{2\tau_\phi}{\ell_b})
+\end{align*}
+
+\section{Trajectory Planning}
+\subsection{Desired States and their Solutions}
+This project involves sending the robot on a simple desired trajectory, split into four phases. These desired trajectories are fed into the control law given in (\ref{eqn:ufinal}). The four phases are:
+\begin{enumerate}
+    \item The QBot base moves from its initial location in the universal frame of $(-3,1,h_0)$ with $\phi=0$ and the QArm end effector in its home position at $(-3-\ell_0-\ell_3-\ell_4,-1,h_0+\ell_1+\ell_2)$ to a point near a circle with radius $r_c=0.06\ m$ located at $(-2,0,4e_4)$ in 15 seconds.
+    \item The QArm moves from its home position to a position on the starting point of the circle in 15 seconds while QBot remains stationary.
+    \item The QArm traces the circle in the air in 20 seconds.
+    \item The QArm returns to its home position from the ending point of the circle in 15 seconds while QBot remains stationary.
+\end{enumerate}
+
+To successfully complete this \textit{desired} trajectory, we must first find the desired end effector matrices $(T_u^e)$ inverse kinematic solutions of the \textit{states} at the beginning and end of these phases.
+
+Let us begin with \textbf{state 0}, which is the initial configuration for the system. The desired end effector matrix and inverse kinematic solution are
+\begin{align}\label{eqn:q0}
+    T_{u_0}^e&=\begin{pmatrix}
+        0 & 0 & -1 & -3.4346\\
+        0 & 1 & 0 & -1\\
+        1 & 0 & 0 & 0.4354\\
+        0 & 0 & 0 & 1
+    \end{pmatrix} & q_0&=\begin{pmatrix}
+        -3\\-1\\0\\0\\\pi/2\\-\pi/2\\\pi/2
+    \end{pmatrix}
+\end{align}
+
+Next, the solution for \textbf{state 1}, which is the end of phase 1 where the QBot is at a point near the circle and QArm is still in its home position, is provided in (\ref{eqn:q1}). For this state, it was chosen that the QBot would be stationary at a position given by
+\begin{align*}
+    x_1&=x_c+r_c+(\ell_q/2)-\ell_c+\delta & y_c&=y_c
+\end{align*}
+where $(x_c,y_c)$ are the coordinates of the center of the circle, $\ell_q$ is the length of QBot, $\ell_c$ is the offset from the geometric center of the robot to the COM, and $\delta$ is some padding to ensure that the end effector does not contact the QBot body during the creation of the circle. In this particular state, $\delta=1\ cm$.
+\begin{align}\label{eqn:q1}
+    T_{u_0}^e&=\begin{pmatrix}
+        0 & 0 & -1 & -2.1271\\
+        0 & 1 & 0 & 0\\
+        1 & 0 & 0 & 0.4354\\
+        0 & 0 & 0 & 1
+    \end{pmatrix} & q_0&=\begin{pmatrix}
+        -1.6925\\0\\0\\0\\\pi/2\\-\pi/2\\\pi/2
+    \end{pmatrix}
+\end{align}
+
+Finally, for \textbf{state 2}, which is when the QArm is at the initial/final position of the circle given as $(x_{e_2},y_{e_2},z_{e_2})=(x_c+r_c,y_c,z_c)$, the desired $T_u^e$ matrix and inverse kinematic solution are
+\begin{align}\label{eqn:q2}
+    T_{u_0}^e&=\begin{pmatrix}
+        0 & 0 & -1 & 1.94\\
+        0 & 1 & 0 & 0\\
+        1 & 0 & 0 & 0.04\\
+        0 & 0 & 0 & 1
+    \end{pmatrix} & q_0&=\begin{pmatrix}
+        -1.6925\\0\\0\\0\\-0.2076\\-1.8173\\2.0249
+    \end{pmatrix}
+\end{align}
+
+\subsection{Creating the Trajectories}
+Now, we will actually generate the trajectories for each of the four phases. To do this, many generalized coordinates will follow a \textit{quintic} solution path, which allows for complete control over position, velocity, and acceleration at the initial and final points. This quintic is given as
+\begin{align*}
+    q_i(t)&=at^5+bt^4+ct^3+dt^2+et+f
+\end{align*}
+
+The coefficients are solved as
+\begin{align}\label{eqn:quintic_soln}
+    \begin{pmatrix}
+        a\\b\\c\\d\\e\\f
+    \end{pmatrix}&=\begin{pmatrix}
+        t_i^5 & t_i^4 & t_i^3 & t_i^2 & t_i & 1\\
+        5t_i^4 & 4t_i^3 & 3t_i^2  &2t_i & 1 & 0\\
+        20t_i^3 & 12t_i^2 & 6t_i & 2 & 0 & 0\\
+        t_f^5 & t_f^4 & t_f^3 & t_f^2 & t_f & 1\\
+        5t_f^4 & 4t_f^3 & 3t_f^2  &2t_f & 1 & 0\\
+        20t_f^3 & 12t_f^2 & 6t_f & 2 & 0 & 0
+    \end{pmatrix}^{-1}\begin{pmatrix}
+        q_i(t_i)\\ \dot q_i(t_i)\\ \ddot q_i(t_i) \\ q_i(t_f)\\ \dot q_i(t_f)\\ \ddot q_i(t_f)
+    \end{pmatrix}
+\end{align}
+where $t_i$ is the initial time, $t_f$ is the final time, and $q_i$, $\dot q_i$, and $\ddot q_i$ are the desired position, velocity, and acceleration states and the initial and final times.
+
+With this quintic solution, the coordinate follows the trajectory
+\begin{align}\label{eqn:quintic}
+    q_i(t)&=at^5+bt^4+ct^3+dt^2+et+f\\
+    \dot q_i(t)&=5at^4+4bt^3+3ct^2+2dt+e\nonumber\\
+    \ddot q_i(t)&=20at^3+12bt^2+6ct+2d\nonumber\\
+    \dddot q_i(t)&=60at^2+24bt+6c
+\end{align}
+
+\subsubsection{Phase 1}
+For phase 1, the robot moves from \textbf{state 0} $\rightarrow$ \textbf{state 1}. During this, $x$ follows a quintic in time from (\ref{eqn:quintic}) with $(t_i=0,t_f=15)$ and $y$ follows a \textit{cubic} with respect to $x$ to ensure that $\phi=0$ at the initial and final states. The solution for $y$ is given as
+\begin{align*}
+    y(t)&=ax^3+bx^2+cx+d\\
+    \dot y(t)&=(3ax^2+2bx+c)\dot x\\
+    \ddot y(t)&=(6ax+2b)\dot x^2+(3ax^2+2bx+c)\ddot x\\
+    \dddot y(t)&=6a\dot x^3+3(6ax+2b)\dot x\ddot x+(3ax^2+2bx+c)\dddot x
+\end{align*}
+
+As this path causes $\phi$ to vary with time, we can solve for this desired trajectory as 
+\begin{align*}
+    \phi(t)&=\atantwo(\dot y, \dot x) & \rightarrow & &\dot yc_\phi-\dot xs_\phi&=0\\
+    \dot\phi(t)&=\frac{\ddot yc_\phi - \ddot xs_\phi}{\dot ys_\phi+\dot xc_\phi}\\
+    \ddot\phi(t)&=\frac{\dddot yc_\phi-\dddot xs_\phi-2\ddot y\dot\phi s_\phi-2\ddot x\dot\phi c_\phi-\dot y\dot\phi^2c_\phi+\dot x\dot\phi^2s_\phi}{\dot ys_\phi+\dot xc_\phi}
+\end{align*}
+
+Therefore, for phase 1, the final desired trajectories are given as
+\begin{align*}
+    q_{d_1}&=\begin{pmatrix}
+        x(t)\\y(t)\\\phi(t)\\0\\0\\0\\0
+    \end{pmatrix} & \dot q_{d_1}&=\begin{pmatrix}
+        \dot x(t)\\\dot y(t)\\\dot\phi(t)\\0\\0\\0\\0
+    \end{pmatrix} & \ddot q_{d_1}&=\begin{pmatrix}
+        \ddot x(t)\\\ddot y(t)\\\ddot\phi(t)\\0\\0\\0\\0
+    \end{pmatrix}
+\end{align*}
+
+\subsubsection{Phase 2}
+For phase 2, the robot moves from \textbf{state 1} $\rightarrow$ \textbf{state 2}. During this, $(x,y,\phi)$ are \textit{stationary} and $(\theta_1,\theta_2,\theta_3,\theta_4)$ follow the quintic solution from (\ref{eqn:quintic}) in their respective joint spaces with $(t_i=15,t_f=30)$. Therefore, the final desired trajectories are:
+\begin{align*}
+    q_{d_2}&=\begin{pmatrix}
+        0\\0\\0\\\theta_1(t)\\\theta_2(t)\\\theta_3(t)\\\theta_4(t)
+    \end{pmatrix} & \dot q_{d_2}&=\begin{pmatrix}
+        0\\0\\0\\\dot\theta_1(t)\\\dot\theta_2(t)\\\dot\theta_3(t)\\\dot\theta_4(t)
+    \end{pmatrix} & \ddot q_{d_2}&=\begin{pmatrix}
+        0\\0\\0\\\ddot\theta_1(t)\\\ddot\theta_2(t)\\\ddot\theta_3(t)\\\ddot\theta_4(t)
+    \end{pmatrix}
+\end{align*}
+
+\subsubsection{Phase 3}
+For phase 3, the QArm moves from \textbf{state 2} $rightarrow$ \textbf{state 2} while it traces the circle at $(x_c,y_c,z_c)$ with radius $r_c$ while the QBot remains stationary at $(x,y)$ with $(t_i=30,t_f=50)$. To create this trajectory, we solve for the \textit{polar coordinate angle} ($\alpha$) using (\ref{eqn:quintic}), and using that, the end effector $x_e$ and $y_e$ trajectories are given as
+\begin{align*}
+    x_e(t)&=x_c+r_cc_\alpha & y_e(t)&=y_c+r_cs_\alpha\\
+    \dot x_e(t)&=-r_cs_\alpha\dot\alpha & \dot y_e(t)&=r_cc_\alpha\dot\alpha\\
+    \ddot x_e(t)&=-r_cs_\alpha\ddot\alpha-r_cc_\alpha\dot\alpha^2 & \ddot y_e(t)&=r_cc_\alpha\ddot\alpha-r_cs_\alpha\dot\alpha^2
+\end{align*}
+
+Using this, we can arrive at our desired $T_E(t)$ matrix for the phase as
+\begin{align*}
+    T_E(t)&=\begin{pmatrix}
+        -1 & 0 & 0 & x_e(t)\\
+        0 & 1 & 0 & y_e(t)\\
+        0 & 0 & -1 & z_c\\
+        0 & 0 & 0 & 1
+    \end{pmatrix}
+\end{align*}
+and use the inverse kinematic solution to find $(\phi(t),\theta_1(t),\theta_2(t),\theta_3(t),\theta_4(t))$. Then, the velocity and acceleration problems are solved with
+\begin{align*}
+    V_c&=\begin{pmatrix}
+        \dot x_e(t)\\\dot y_e(t)\\0\\0\\0\\0\\0
+    \end{pmatrix} & V_B&=\begin{pmatrix}
+        0\\0\\0\\0\\0\\0
+    \end{pmatrix} & A_c&=\begin{pmatrix}
+        \ddot x_e(t)\\\ddot y_e(t)\\0\\0\\0\\0\\0
+    \end{pmatrix} & A_B&=\begin{pmatrix}
+        0\\0\\0\\0\\0\\0
+    \end{pmatrix}
+\end{align*}
+to find $(\dot\phi(t),\dot\theta_1(t),\dot\theta_2(t),\dot\theta_3(t),\dot\theta_4(t))$ and $(\ddot\phi(t),\ddot\theta_1(t),\ddot\theta_2(t),\ddot\theta_3(t),\ddot\theta_4(t))$. So, for phase 3, the final desired trajectories are
+\begin{align*}
+    q_{d_3}&=\begin{pmatrix}
+        0\\0\\\phi(t)\\\theta_1(t)\\\theta_2(t)\\\theta_3(t)\\\theta_4(t)
+    \end{pmatrix} & \dot q_{d_3}&=\begin{pmatrix}
+        0\\0\\\dot\phi(t)\\\dot\theta_1(t)\\\dot\theta_2(t)\\\dot\theta_3(t)\\\dot\theta_4(t)
+    \end{pmatrix} & \ddot q_{d_3}&=\begin{pmatrix}
+        0\\0\\\ddot\phi(t)\\\ddot\theta_1(t)\\\ddot\theta_2(t)\\\ddot\theta_3(t)\\\ddot\theta_4(t)
+    \end{pmatrix}
+\end{align*}
+
+\subsubsection{Phase 4}
+For phase 4, the robot moves from \textbf{state 2} $\rightarrow$ \textbf{state 1}. During this, $(x,y,\phi)$ are \textit{stationary} and $(\theta_1,\theta_2,\theta_3,\theta_4)$ follow the quintic solution from (\ref{eqn:quintic}) in their respective joint spaces with $(t_i=50,t_f=65)$. Therefore, the final desired trajectories are:
+\begin{align*}
+    q_{d_4}&=\begin{pmatrix}
+        0\\0\\0\\\theta_1(t)\\\theta_2(t)\\\theta_3(t)\\\theta_4(t)
+    \end{pmatrix} & \dot q_{d_4}&=\begin{pmatrix}
+        0\\0\\0\\\dot\theta_1(t)\\\dot\theta_2(t)\\\dot\theta_3(t)\\\dot\theta_4(t)
+    \end{pmatrix} & \ddot q_{d_4}&=\begin{pmatrix}
+        0\\0\\0\\\ddot\theta_1(t)\\\ddot\theta_2(t)\\\ddot\theta_3(t)\\\ddot\theta_4(t)
+    \end{pmatrix}
+\end{align*}
+
+\section{Dynamical Simulation and Results}
+To simulate the dynamical system, the equations of motion in \ref{eqn:eqn_motions_matrix} were integrated using MATLAB's $ode45$ function with a timestep of $\Delta t=0.1\ s$. The numerical values of all parameters are given in Table \ref{tab:params}.
+
+\begin{table}[htb]
+    % \small
+    \centering
+    \begin{threeparttable}
+    \captionsetup{justification=centering}
+    \caption{Parameters for Numerical Simulation}
+    % \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|M{0.1\textwidth}|M{0.1\textwidth}||M{0.1\textwidth}|M{0.1\textwidth}||M{0.1\textwidth}|M{0.1\textwidth}|}
+        \hline
+        \multicolumn{6}{|c|}{\textbf{Dimensions} ($m$}\\\hline
+         $h_0$ & $0.1714$ & $\ell_0$ & $0.1786$ & $\ell_1$ & $0.138$\\\hline
+         $\ell_2$ & $0.126$ & $\ell_3$ & $0.124$ & $\ell_4$ & $0.132$\\\hline
+         $\ell_{c_1}$ & $0.04$ & $\ell_{c_2}$ & $0.086$ & $\ell_{c_3}$ & $0.074$\\\hline
+         $\ell_{c_4}$ & $0.062$ & $e_4$ & $0.01$ & $\ell_q$ & $0.575$\\\hline
+         $\ell_c$ & $-0.05$ & $\ell_b$ & $0.393$ & $d_w$ & $0.0889$\\\hline\hline
+         \multicolumn{6}{|c|}{\textbf{Masses} ($kg$, $kg\cdot m^2)$}\\\hline
+         $m_Q$ & $16.783$ & $m_1$ & $0.199$ & $m_2$ & $0.1655$\\\hline
+         $m_3$ & $0.1356$ & $m_4$ & $0.2928$ & $I_{Q_z}$ & $0.6061$\\\hline
+         $I_{1_x}$ & $96.68\text{e}^{-6}$ & $I_{1_y}$ & $117.33\text{e}^{-6}$ & $I_{1_z}$ & $57.45\text{e}^{-6}$\\\hline
+         $I_{2_x}$ & $72.28\text{e}^{-6}$ & $I_{2_y}$ & $330.7\text{e}^{-6}$ & $I_{2_z}$ & $324.98\text{e}^{-6}$\\\hline
+         $I_{3_x}$ & $34.84\text{e}^{-6}$ & $I_{3_y}$ & $187.96\text{e}^{-6}$ & $I_{3_z}$ & $202.15\text{e}^{-6}$\\\hline
+         $I_{4_x}$ & $319.16\text{e}^{-6}$ & $I_{4_y}$ & $383.51\text{e}^{-6}$ & $I_{4_z}$ & $283.06\text{e}^{-6}$\\\hline\hline
+         \multicolumn{6}{|c|}{\textbf{Control}}\\\hline
+         $\lambda$ & 10 & $\eta$ & 5 & $\epsilon$ & 0.05\\\hline
+         $\delta$ & 0.2 & & & & \\\hline
+    \end{tabular}
+    \begin{tablenotes}
+    \item[]{}
+    \end{tablenotes}
+    \label{tab:params}
+    \end{threeparttable}
+\end{table}
+
+\FloatBarrier
+To display the results, first, Figure \ref{fig:ee_traj} shows the end effector position desired trajectory and simulated trajectory ($x,y,z$) versus time and Figure \ref{fig:3D} shows the desired and simulated 3D trajectories of both the end effector and the QBot base. Next, Figure \ref{fig:solns} shows the desired and simulated trajectories for $q$, $\dot q$, and $\ddot q$ versus time.
+Then, Figure \ref{fig:errors} displays the state errors for $q$, $\dot q$, and $\ddot q$ versus time, and finally, Figure \ref{fig:forces} shows the control efforts versus time.
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.8\textwidth]{Figures/EE_Traj.eps}
+    \captionsetup{justification=centering}
+    \caption{End effector ($x,y,z$) trajectory comparison.}
+    \label{fig:ee_traj}
+\end{figure}
+
+\begin{figure}[htb]
+    \centering
+    \begin{subfigure}[t]{0.5\textwidth}
+        \centering
+        \includegraphics[width=1\textwidth]{Figures/3D_Angle.eps}
+        \captionsetup{justification=centering}
+        \caption{Isometric view.}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.5\textwidth}
+        \centering
+        \includegraphics[width=1\textwidth]{Figures/3D_Top.eps}
+        \captionsetup{justification=centering}
+        \caption{Top view.}
+    \end{subfigure}
+    \captionsetup{justification=centering}
+    \caption{3D end effector and QBot trajectory comparisons.}
+    \label{fig:3D}
+\end{figure}
+
+\begin{figure}[htb]
+    \centering
+    \begin{subfigure}[t]{0.8\textwidth}
+        \centering
+        \includegraphics[width=1\textwidth]{Figures/QBot_Solns.eps}
+        \captionsetup{justification=centering}
+        \caption{Solution for QBot $x$ and $y$.}
+    \end{subfigure}\\
+    \begin{subfigure}[t]{0.8\textwidth}
+        \centering
+        \includegraphics[width=1\textwidth]{Figures/QArm_Solns.eps}
+        \captionsetup{justification=centering}
+        \caption{Solution for $(\phi,\theta_1,\theta_2,\theta_3,\theta_4)$.}
+    \end{subfigure}
+    \captionsetup{justification=centering}
+    \caption{Comparison of desired versus simulated $q$, $\dot q$, and $\ddot q$.}
+    \label{fig:solns}
+\end{figure}
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.8\textwidth]{Figures/Errors.eps}
+    \captionsetup{justification=centering}
+    \caption{State errors ($q,\dot q,\ddot q$) versus time.}
+    \label{fig:errors}
+\end{figure}
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.8\textwidth]{Figures/Forces.eps}
+    \captionsetup{justification=centering}
+    \caption{Control efforts (QBot wheel torques and QArm joint torques) versus time.}
+    \label{fig:forces}
+\end{figure}
+
+\FloatBarrier
+\section{Discussion and Conclusion}
+As seen in Figure \ref{fig:3D}, while the QBot is able to follow its trajectory nearly perfectly, the end effector has some error involved in the course. The purpose for this, as seen in Figure \ref{fig:solns}, is due to a lack of control of $\phi$ due to the differential drive mechanics. As the QBot platform is only controlled to \textit{strictly} follow $x$ and $y$, there is no effort for the system to follow the desired $\phi$ trajectory. Therefore, while the robot is drawing the circle, while the desired trajectory seeks to alter $\phi$ to fix the orientation of the end effector, in the simulation, $\phi$ remains constant during this time to keep $x$ and $y$ in place. Because of the differential drive and the offset $\ell_c$, if $\phi$ were to change, then $x$ and $y$ \textit{must} also change, thus violating their desired control. Also, because of this lack of control over $\phi$, due to the sliding nature of the control over $x$ and $y$, when the QBot is completing phase 1 of the motion, the $\phi$ does not perfectly match what is expected, thus causing a base offset error in $\phi$, as seen in Figure \ref{fig:errors}, that remains through the remainder of the trajectory, thus causing the simulated circle to be misaligned with the desired circle. To remedy this, either the orientation of the end effector will need to change throughout phase 3 of the motion to account for the lack of controllable mobility in $\phi$, or trajectories for $x$ and $y$ will need to be generated such that $\phi$ follows its own desired trajectory for the circle.
+
+A notable artifact of using the sliding mode control is the presence of \textit{chattering}. Examining Figures \ref{fig:solns} and \ref{fig:errors}, it is seen that there is some minor chattering behavior in the acceleration of the joints. While the chattering is minimal and does not appear visibly present in the larger scale of Figure \ref{fig:forces}, it can be reduced be increasing the value of $\epsilon$, but doing so will also decrease the accuracy within the sliding mode controller.
+
+In conclusion, the objective of the project was to kinematically and dynamically model a QBot/QArm coupled robotic system and apply a nonlinear control algorithm that allows the system to follow some desired trajectory. While the system constraint and lack of full degrees of freedom caused some final errors in the state trajectories, there are several solutions that can be further improved upon to resolve these issues and reduce the system error.
+
+\appendix\appendixpagenumbering
+\section{Derivation of the Jacobian}\label{app:jacobian}
+The end effector Jacobian is derived from two separate parts: the positional Jacobian $(J_r)$ and the rotational Jacobian $(J_\omega)$ which combine as
+\begin{align*}
+    J&=\begin{pmatrix}
+        J_r\\J_\omega
+    \end{pmatrix}
+\end{align*}
+with $J\in\mathbb R^{6\times7}$.
+
+$J_r$ is found by differentiating the positional elements of $T_u^e$ (\ref{eqn:Tue_rx})--(\ref{eqn:Tue_rz}) with respect to $q$ (\ref{eqn:q}) to arrive at the form $J_r\in\mathbb R^{3\times7}$:
+\begin{align*}
+    J_r&=\begin{pmatrix}
+        \frac{\partial r_x}{\partial x} & \frac{\partial r_x}{\partial y} & \frac{\partial r_x}{\partial\phi} & \frac{\partial r_x}{\partial\theta_1} & \frac{\partial r_x}{\partial\theta_2} & \frac{\partial r_x}{\partial\theta_3} & \frac{\partial r_x}{\partial\theta_4}\\
+        \frac{\partial r_y}{\partial x} & \frac{\partial r_y}{\partial y} & \frac{\partial r_y}{\partial\phi} & \frac{\partial r_y}{\partial\theta_1} & \frac{\partial r_y}{\partial\theta_2} & \frac{\partial r_y}{\partial\theta_3} & \frac{\partial r_y}{\partial\theta_4}\\
+        \frac{\partial r_z}{\partial x} & \frac{\partial r_z}{\partial y} & \frac{\partial r_z}{\partial\phi} & \frac{\partial r_z}{\partial\theta_1} & \frac{\partial r_z}{\partial\theta_2} & \frac{\partial r_z}{\partial\theta_3} & \frac{\partial r_z}{\partial\theta_4}
+    \end{pmatrix}
+\end{align*}
+
+We can individually solve for these elements. For $\frac{\partial r_x}{\partial q}$:
+\begin{align*}
+    \frac{\partial r_x}{\partial x}&=1\\
+    \frac{\partial r_x}{\partial y}&=0\\
+    \frac{\partial r_x}{\partial\phi}&=\ell_0s_\phi+s_{\phi 1}(\ell_3c_{23}+\ell_2c_2+\ell_4s_{234})\\
+    \frac{\partial r_x}{\partial\theta_1}&=s_{\phi 1}(\ell_3c_{23}+\ell_2c_2+\ell_4s_{234})\\
+    \frac{\partial r_x}{\partial\theta_2}&=c_{\phi 1}(\ell_3s_{23}+\ell_2s_2-\ell_4c_{234})\\
+    \frac{\partial r_x}{\partial\theta_3}&=c_{\phi 1}(\ell_3s_{23}-\ell_4c_{234})\\
+    \frac{\partial r_x}{\partial\theta_4}&=-\ell_4c_{\phi 1}c_{234}
+\end{align*}
+
+For $\frac{\partial r_y}{\partial q}$:
+\begin{align*}
+    \frac{\partial r_y}{\partial x}&=0\\
+    \frac{\partial r_y}{\partial y}&=1\\
+    \frac{\partial r_y}{\partial\phi}&=-\ell_0c_\phi-c_{phi 1}(\ell_3c_{23}+\ell_2c_2+\ell_4s_{234})\\
+    \frac{\partial r_y}{\partial\theta_1}&=-c_{\phi 1}(\ell_3c_{23}+\ell_2c_2+\ell_4s_{234})\\
+    \frac{\partial r_y}{\partial\theta_2}&=s_{\phi 1}(\ell_3s_{23}+\ell_2s_2-\ell_4c_{234})\\
+    \frac{\partial r_y}{\partial\theta_3}&=s_{\phi 1}(\ell_3s_{23}-\ell_4c_{234})\\
+    \frac{\partial r_y}{\partial\theta_4}&=-\ell_4s_{\phi 1}c_{234}
+\end{align*}
+
+For $\frac{\partial r_z}{\partial q}$:
+\begin{align*}
+    \frac{\partial r_z}{\partial x}&=0\\
+    \frac{\partial r_z}{\partial y}&=0\\
+    \frac{\partial r_z}{\partial\phi}&=0\\
+    \frac{\partial r_z}{\partial\theta_1}&=0\\
+    \frac{\partial r_z}{\partial\theta_2}&=\ell_3c_{23}+\ell_2c_2+\ell_4s_{234}\\
+    \frac{\partial r_z}{\partial\theta_3}&=\ell_3c_{23}+\ell_4s_{234}\\
+    \frac{\partial r_z}{\partial\theta_4}&=\ell_4s_{234}
+\end{align*}
+
+So the final form appears as
+\begin{align*}
+    J_r&=\begin{pmatrix}
+        1 & 0 & \frac{\partial r_x}{\partial\phi} & \frac{\partial r_x}{\partial\theta_1} & \frac{\partial r_x}{\partial\theta_2} & \frac{\partial r_x}{\partial\theta_3} & \frac{\partial r_x}{\partial\theta_4}\\
+        0 & 1 & \frac{\partial r_y}{\partial\phi} & \frac{\partial r_y}{\partial\theta_1} & \frac{\partial r_y}{\partial\theta_2} & \frac{\partial r_y}{\partial\theta_3} & \frac{\partial r_y}{\partial\theta_4}\\
+        0 & 0 & 0 & 0 & \frac{\partial r_z}{\partial\theta_2} & \frac{\partial r_z}{\partial\theta_3} & \frac{\partial r_z}{\partial\theta_4}
+    \end{pmatrix}
+\end{align*}
+
+$J_\omega$ is first found in the \textit{universal} frame as $J_{\omega_u}$, which is found by taking the consecutive $z$ axes of the coordinate frames for each coordinate in $q$ as
+\begin{align*}
+    J_{\omega_u}&=\begin{pmatrix}
+        \rho_xz_{ux} & \rho_yz_{uy} & \rho_\phi z_{u\phi} & \rho_{\theta_1}z_{u\theta_1} & \rho_{\theta_2}z_{u\theta_2} & \rho_{\theta_3}z_{u\theta_3} & \rho_{\theta_4}z_{u\theta_4}
+    \end{pmatrix}\\
+    J_{\omega_u}&=\begin{pmatrix}
+        \rho_xz_u^Q & \rho_yz_u^Q & \rho_\phi z_u^Q & \rho_{\theta_1}z_u^0 & \rho_{\theta_2}z_u^1 & \rho_{\theta_3}z_u^2 & \rho_{\theta_4}z_u^3
+    \end{pmatrix}
+\end{align*}
+where
+\begin{align*}
+    \rho_{q_i}&=\begin{cases}
+        1 & q_i\in\text{rotational}\\0 & q_i\in\text{translational}
+    \end{cases}
+\end{align*}
+and $z_u^i$ is taken from the corresponding column of $T_u^i$.
+
+With this formulation, the $J_{\omega_u}$ becomes
+\begin{align*}
+    J_{\omega_u}&=\begin{pmatrix}
+        0 & 0 & 0 & 0 & -s_{\phi 1} & -s_{\phi 1} & -s_{\phi 1}\\
+        0 & 0 & 0 & 0 & c_{\phi 1} & c_{\phi 1} & c_{\phi 1}\\
+        0 & 0 & 1 & 1 & 0 & 0 & 0
+    \end{pmatrix}
+\end{align*}
+
+This Jacobian finds the angular velocities of the end effector in the universal frame $(\omega_u^e)$, which can be converted using the rotational matrix $R_u^e$ from $T_u^e$ as
+\begin{align*}
+    \omega_e^e&=(R_u^e)^T\omega_u^e
+\end{align*}
+so
+\begin{align*}
+    \omega_u^e&=J_{\omega_u}\dot q\\
+    (R_u^e)^T\omega_u^e&=(R_u^e)^TJ_{\omega_u}\dot q\\
+    \omega_e^e&=\left[(R_u^e)^TJ_{\omega_u}\right]\dot q
+\end{align*}
+which means
+\begin{align*}
+    J_\omega&=(R_u^e)^TJ_{\omega_u}
+\end{align*}
+
+With $(R_u^e)^T$ given as
+\begin{align*}
+    (R_u^e)^T&=\begin{pmatrix}
+        -c_{234}c_{\phi 1} & -c_{234}s_{\phi 1} & s_{234}\\
+        -s_{\phi 1} & c_{\phi 1} & 0\\
+        -s_{234}c_{\phi 1} & -s_{234}s_{\phi 1} & -c_{234}
+    \end{pmatrix}
+\end{align*}
+the rotational Jacobian $J_\omega\in\mathbb R^{3\times7}$ is found as
+\begin{align*}
+    J_\omega&=\begin{pmatrix}
+        0 & 0 & s_{234} & s_{234} & 0 & 0 & 0\\
+        0 & 0 & 0 & 0 & 1 & 1 & 1\\
+        0 & 0 & -c_{234} & -c_{234} & 0 & 0 & 0
+    \end{pmatrix}
+\end{align*}
+
+Finally, the full Jacobian is
+\begin{align*}
+    J&=\begin{pmatrix}
+        1 & 0 & \frac{\partial r_x}{\partial\phi} & \frac{\partial r_x}{\partial\theta_1} & \frac{\partial r_x}{\partial\theta_2} & \frac{\partial r_x}{\partial\theta_3} & \frac{\partial r_x}{\partial\theta_4}\\
+        0 & 1 & \frac{\partial r_y}{\partial\phi} & \frac{\partial r_y}{\partial\theta_1} & \frac{\partial r_y}{\partial\theta_2} & \frac{\partial r_y}{\partial\theta_3} & \frac{\partial r_y}{\partial\theta_4}\\
+        0 & 0 & 0 & 0 & \frac{\partial r_z}{\partial\theta_2} & \frac{\partial r_z}{\partial\theta_3} & \frac{\partial r_z}{\partial\theta_4}\\
+        0 & 0 & s_{234} & s_{234} & 0 & 0 & 0\\
+        0 & 0 & 0 & 0 & 1 & 1 & 1\\
+        0 & 0 & -c_{234} & -c_{234} & 0 & 0 & 0
+    \end{pmatrix}
+\end{align*}
+
+\clearpage
+\section{Derivation of Controller Form}\label{app:control}
+To begin, we take the matrix representation of our equations of motion in (\ref{eqn:eqn_motions_matrix}) and split them into their $x$, $y$, $\phi$, and $\theta$ rows as
+\begin{align}
+    M_x\ddot q-s_\phi\lambda+C_x+G_x&=f_x\label{eqn:Mx}\\
+    M_y\ddot q+c_\phi\lambda+C_y+G_y&=f_y\label{eqn:My}\\
+    M_\phi\ddot q-\ell_c\lambda+C_\phi+G_\phi&=\tau_\phi\label{eqn:Mphi}\\
+    M_\theta\ddot q+C_\theta+G_\theta&=\tau_\theta\label{eqn:Mtheta}\\
+    \Phi\ddot q+(\Phi\dot q)_q\dot q&=0
+\end{align}
+
+We then solve for $\lambda$ in (\ref{eqn:Mphi}) and substitute into (\ref{eqn:Mx}) and (\ref{eqn:My}) as
+\begin{align*}
+    \lambda&=\frac{-M_\phi\ddot q-C_\phi-G_\phi+\tau_\phi}{-\ell_c}
+\end{align*}
+so
+\begin{align*}
+    M_x\ddot q+\frac{s_\phi}{\ell_c}\left(-M_\phi\ddot q-C_\phi-G_\phi+\tau_\phi\right)+C_x+G_x&=f_x\\
+    M_y\ddot q-\frac{c_\phi}{\ell_c}\left(-M_\phi\ddot q-C_\phi-G_\phi+\tau_\phi\right)+C_y+G_y&=f_y\\
+    \\
+    \left(M_x-\frac{s_\phi}{\ell_c}M_\phi\right)\ddot q+\left(C_x-\frac{s_\phi}{\ell_c}C_\phi\right)+\left(G_x-\frac{s_\phi}{\ell_c}G_\phi\right)&=f_x-s_\phi\left(\frac{\tau_\phi}{\ell_c}\right)\\
+    \left(M_y+\frac{c_\phi}{\ell_c}M_\phi\right)\ddot q+\left(C_y+\frac{c_\phi}{\ell_c}C_\phi\right)+\left(G_y+\frac{c_\phi}{\ell_c}G_\phi\right)&=f_y+c_\phi\left(\frac{\tau_\phi}{\ell_c}\right)
+\end{align*}
+
+If we then call
+\begin{align*}
+    \tilde M_x&=M_x-\frac{s_\phi}{\ell_c}M_\phi & \tilde C_x&=C_x-\frac{s_\phi}{\ell_c}C_\phi & \tilde G_x&=G_x-\frac{s_\phi}{\ell_c}G_\phi & u_x&=f_x-s_\phi\left(\frac{\tau_\phi}{\ell_c}\right)\\
+    \tilde M_y&=M_y+\frac{c_\phi}{\ell_c}M_\phi & \tilde C_y&=C_y+\frac{c_\phi}{\ell_c}C_\phi & \tilde G_y&=G_y+\frac{c_\phi}{\ell_c}G_\phi & u_y&=f_y+c_\phi\left(\frac{\tau_\phi}{\ell_c}\right)
+\end{align*}
+the system becomes
+\begin{align}
+    \tilde M_x\ddot q+\tilde C_x+\tilde G_x&=u_x\label{eqn:Mxt}\\
+    \tilde M_y\ddot q+\tilde C_y+\tilde G_y&=u_y\label{eqn:Myt}
+\end{align}
+
+Next, we eliminate the constraint equations by solving for $\ddot\phi$ in (\ref{eqn:constraint_acc_expand}) as
+\begin{align*}
+    \ddot\phi&=\frac{-1}{\ell_c}(s_\phi\ddot x-c_\phi\ddot y+c_\phi\dot x\dot\phi+s_\phi\dot y\dot\phi)
+\end{align*}
+
+We then split (\ref{eqn:Mxt}), (\ref{eqn:Myt}), and (\ref{eqn:Mtheta}) into their respective \textit{columns} and substitute for $\ddot\phi$ as
+\begin{align}
+    (\tilde M_x)_{xy\theta}\tilde{\ddot q}+(\tilde M_x)_\phi\ddot\phi+\tilde C_x+\tilde G_x&=u_x\nonumber\\
+    (\tilde M_y)_{xy\theta}\tilde{\ddot q}+(\tilde M_y)_\phi\ddot\phi+\tilde C_y+\tilde G_y&=u_y\nonumber\\
+    (M_\theta)_{xy\theta}\tilde{\ddot q}+(M_\theta)_\phi\ddot\phi+C_\theta+G_\theta&=\tau_\theta\nonumber\\
+    \nonumber\\
+    (\tilde M_x)_{xy\theta}\tilde{\ddot q}+(\tilde M_x)_\phi\left[\frac{-1}{\ell_c}(s_\phi\ddot x-c_\phi\ddot y+c_\phi\dot x\dot\phi+s_\phi\dot y\dot\phi)\right]+\tilde C_x+\tilde G_x&=u_x\label{eqn:Mxts}\\
+    (\tilde M_y)_{xy\theta}\tilde{\ddot q}+(\tilde M_y)_\phi\left[\frac{-1}{\ell_c}(s_\phi\ddot x-c_\phi\ddot y+c_\phi\dot x\dot\phi+s_\phi\dot y\dot\phi)\right]+\tilde C_y+\tilde G_y&=u_y\label{eqn:Myts}\\
+    (M_\theta)_{xy\theta}\tilde{\ddot q}+(M_\theta)_\phi\left[\frac{-1}{\ell_c}(s_\phi\ddot x-c_\phi\ddot y+c_\phi\dot x\dot\phi+s_\phi\dot y\dot\phi)\right]+C_\theta+G_\theta&=\tau_\theta\label{eqn:Mthetas}
+\end{align}
+where
+\begin{align}
+    \tilde{\ddot q}&=\begin{pmatrix}
+        \ddot x & \ddot y & \ddot\theta_1 & \ddot\theta_2 & \ddot\theta_3 & \ddot\theta_4
+    \end{pmatrix}^T
+\end{align}
+
+Now, we construct the terms for our final mass matrix ($M_T$), velocity dependent vector ($C_T$), and gravitational vector ($G_T$) by consolidating like terms. First, the terms from (\ref{eqn:Mxts}) become
+\begin{align*}
+    (M_{Tx})_x&=(\tilde M_x)_x-\frac{s_\phi}{\ell_c}(\tilde M_x)_\phi\\
+    (M_{Tx})_y&=(\tilde M_x)_y+\frac{c_\phi}{\ell_c}(\tilde M_x)_\phi\\
+    C_{Tx}&=\tilde C_x-\frac{(\tilde M_x)_\phi}{\ell_c}(c_\phi\dot x\dot\phi+s_\phi\dot y\dot\phi)
+\end{align*}
+
+Next, the terms from (\ref{eqn:Myts}) become
+\begin{align*}
+    (M_{Ty})_x&=(\tilde M_y)_x-\frac{s_\phi}{\ell_c}(\tilde M_y)_\phi\\
+    (M_{Ty})_y&=(\tilde M_y)_y+\frac{c_\phi}{\ell_c}(\tilde M_y)_\phi\\
+    C_{Ty}&=\tilde C_y-\frac{(\tilde M_y)_\phi}{\ell_c}(c_\phi\dot x\dot\phi+s_\phi\dot y\dot\phi)
+\end{align*}
+
+Then, the terms from (\ref{eqn:Mthetas}) become
+\begin{align*}
+    (M_{T\theta})_x&=(M_\theta)_x-\frac{s_\phi}{\ell_c}(M_\theta)_\phi\\
+    (M_{T\theta})_y&=(M_\theta)_y+\frac{c_\phi}{\ell_c}(M_\theta)_\phi\\
+    C_{T\theta}&=C_\theta-\frac{(M_\theta)_\phi}{\ell_c}(c_\phi\dot x\dot\phi+s_\phi\dot y\dot\phi)
+\end{align*}
+
+Finally, we construct the new matrix representation of our equations of motion for the controller as
+\begin{align*}
+    \begin{pmatrix}
+        (M_{Tx})_x & (M_{Tx})_y & (\tilde M_x)_\theta\\
+        (M_{Ty})_x & (M_{Ty})_y & (\tilde M_y)_\theta\\
+        (M_{T\theta})_x & (M_{T\theta})_y & (M_\theta)_\theta
+    \end{pmatrix}\begin{pmatrix}
+        \ddot x\\ \ddot y\\ \ddot\theta
+    \end{pmatrix}+\begin{pmatrix}
+        C_{Tx}\\C_{Ty}\\C_{T\theta}
+    \end{pmatrix}+\begin{pmatrix}
+        \tilde G_x\\\tilde G_y\\G_\theta
+    \end{pmatrix}&=\begin{pmatrix}
+        u_x\\u_y\\\tau_\theta
+    \end{pmatrix}
+\end{align*}
+or
+\begin{align*}
+    M_T\tilde{\ddot q}+C_T+G_T&=\tilde\tau\\
+    \tilde{\ddot q}&=M_T^{-1}(-C_T-G_T)+M_T^{-1}\tilde\tau\\
+    \Aboxed{\tilde{\ddot q}&=f+u}
+\end{align*}
+
+\end{document}
