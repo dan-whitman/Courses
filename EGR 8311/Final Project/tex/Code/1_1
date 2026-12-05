@@ -1,0 +1,7 @@
+Whitman_4a_CL
+
+============ Classification Metrics =============
+Logistic: Acc = 0.940, P = 0.926, R = 0.962, F1 = 0.943
+Hinge: Acc = 0.940, P = 0.926, R = 0.962, F1 = 0.943
+Exponential: Acc = 0.933, P = 0.936, R = 0.936, F1 = 0.936
+diary off

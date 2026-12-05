@@ -1,0 +1,287 @@
+%%%%% DOCUMENT CLASS
+\documentclass[12pt]{article}
+
+%%%%% IMPORTING PACKAGES
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{caption, subcaption}
+\usepackage{enumerate}
+\usepackage{matlab-prettifier}
+\usepackage{verbatim}
+\usepackage{array}
+\usepackage{mathtools}
+\usepackage{placeins}
+\usepackage{bbm}
+\usepackage{pdfpages}
+\usepackage{hyperref}
+\usepackage{titletoc}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{empheq}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{cancel}
+
+%%%%% CONFIGURING PACKAGE SETTINGS
+\geometry{letterpaper, margin=1in}
+\onehalfspacing
+\graphicspath{ {./Figures/} }
+\allowdisplaybreaks[1]
+\hypersetup{colorlinks=true, linkcolor=red, filecolor=magenta, urlcolor=blue}
+
+%%%%% CREATING CUSTOM COMMANDS
+\DeclareMathOperator{\sgn}{sgn}
+\DeclareMathOperator{\spec}{spec}
+\newcommand\innercontentsname[1]{%
+Contents for section~\ref{#1}}
+\newcolumntype{P}[1]{>{\centering\arraybackslash}p{#1}}
+\renewcommand\tabularxcolumn[1]{m{#1}}
+\newcolumntype{M}[1]{>{\centering\arraybackslash}m{#1}}
+
+%%%%% TITLE BLOCK
+\title{\textbf{EGR 8311 Capstone Project}\\\textbf{A Terrible Way to Predict the Winner of a Chess Game}}
+\author{Daniel Whitman}
+\date{}
+
+%%%%% DOCUMENT
+\begin{document}
+\maketitle
+
+\section{Introduction}
+Chess is a very complex game that has been studied and and explored for hundreds of years by many brilliant people. Today, there are chess engines, such as Stockfish, that can defeat nearly every human player in existence, having achieved near perfect gameplay capabilities. These engines introduce sophisticated algorithms --- and machine learning techniques --- that allow them to search and evaluate different board states to not only determine who the is in the more advantageous position, but also identify the best possible move for each player (white or black) sometimes even more than 30 turns into the future! They are truly a remarkable piece of technology that combines a very traditional and beloved board game and amplifies it to the extremes with the helping hand of sophisticated machinery and technology.
+
+I, on the other hand, am neither a good human player or a good chess engine. But, what I lack in chess fundamentals I make up for\footnote{``Make up for'' is a very loose term.} with my new and foundational understanding of machine learning. Therefore, for both the love of the chess game and the interest in machine learning, for this project, I created a model that predicts the winner of a chess game (either black or white) given the first $N$ moves of the game. While this may not be the most intelligent chess ``engine'' in existence --- as it cannot even predict what the next best move of the game is --- it was an interesting project that submerged me in a somewhat\footnote{``Somewhat'' is a very loose term.} practical problem to better understand machine learning concepts in a hands-on way.
+
+\section{Objective}
+For a random binary classifier neglecting games that result in a draw, the likelihood that it predicts the winner correctly, even when zero moves are input into the system, is $\sim50\%$. So, the goal of this project is to determine the minimum number of examined moves required to accurately determine --- as in more accurately determine than random selection --- the winner of a chess game. This project seeks to observe how the number of input moves into the model affects the accuracy of the prediction, and to briefly explore the affect other features have on the results.
+
+\section{Data Description}
+For this project, a dataset of 20058 chess games was used. This dataset was found from Kaggle\footnote{\href{https://www.kaggle.com/datasets/datasnaek/chess/data}{https://www.kaggle.com/datasets/datasnaek/chess/data}}. Of the included features, the ones relevant to this project were:
+\begin{enumerate}
+    \item \textbf{Turns} - The number of moves in the game. Each ``turn'' represents one move from \textit{one} player.
+    \item \textbf{Winner} - The winner of the game (white, black, draw).
+    \item \textbf{White rating} - The chess elo of the white player (numerical value $\geq100$).
+    \item \textbf{Black rating} - The chess elo of the black player (numerical value $\geq100$).
+    \item \textbf{Moves} - Gives the moves of the game in chess algebraic notation.
+\end{enumerate}
+
+Of these games, 10001 (49.9\%) resulted in a victory for white, 9107 (45.4\%) resulted in a victory for black, and 950 (4.7\%) resulted in a draw. Excluding draws, the percentages of victories are 52.3\% for white and 47.7\% for black.
+
+\section{Machine Learning Model}
+\subsection{Model Architecture}
+For this project, an artificial neural network (ANN) model was adopted and trained on the data. The network, provided in Figure \ref{fig:arch} was fully connected and consisted of the input layer with $p$ nodes, two hidden layers each with 10 nodes, a softmax layer with $c$ nodes, and the output layer with $c$ nodes. Each hidden layer used ReLU activation functions. While a more complex architecture could have been implemented, it was found that this was sufficient while maintaining reasonable quick training times. The exact sizes of $p$ and $c$ are detailed later.
+
+\begin{figure}[htb]
+    \centering
+    \rotatebox[origin=b]{90}{\includegraphics[height=\textwidth]{Figures/architecture.jpg}}
+    \captionsetup{justification=centering}
+    \caption{Model architecture when $N=50$ (sideways for clarity)}
+    \label{fig:arch}
+\end{figure}
+
+\subsection{Feature Extraction}
+\subsubsection{Inputs}
+The move data from each chess game is input into the function as a string of the form:
+\begin{align}
+    e4\ e5\ Nf3\ d6\ d4\ Nc6\ d5\ Nb4\ a3\ Na6\ Nc3\  \dots 
+\end{align}
+where each sub-string represents a move in chess algebraic notation, such as $Nf3$ representing the white knight ($N$) moving to the square $f3$. The details of this notation are beyond the scope of this report, but it is sufficient to say that every chess move can be uniquely and accurately captured in this notation.
+
+To input this data into the model, we need to convert it into some numerical representation. To do this, we will take advantage of the basic ASCII character representation, which encodes each common english character/number (i.e., all those found on a standard keyboard) as a binary number ranging from 0--127 (7 bits). This table has been extended for more character representations, but for chess notation, only basic ASCII values are needed, as each move can only be represented as a combination of the following characters:
+\begin{align}\label{eqn:ASCII}
+    \text{Letters:}&\ a\dots h,\ x,\ N,\ R,\ B,\ Q,\ K,\ O\\
+    \text{Numbers:}&\ 1\dots8\\
+    \text{Symbols:}&\ -,\ \#,\ =,\ +
+\end{align}
+
+To numerically encode the move data, for each of the $q$ games, first, the input string is separated into its $N$ distinct moves, where $N$ is the chosen number of moves to examine (if the number of moves in a given game is $<N$, it is removed from the data). This results in an input matrix $Q\in\mathbb R^{q\times N}$.
+
+A naive approach was initially used that directly calculated an input value $v_{ij}$ for each move $Q_{ij}=n_{ij}$, as seen below:
+\begin{align}\label{eqn:old}
+    v_{ij}&=\sum_{k=1}^{\text{strlength}(n_{ij})}\text{ASCII}(n_{ij,k})
+\end{align}
+where $n_{ij,k}$ is the $k$th character of the $j$th move for the $i$th game. In this case, the size of the input layer of the ANN would be
+\begin{align}
+    p&=N
+\end{align}
+and the data would be normalized as usual using the z-score method.
+
+However, this implementation results in a \textit{loss} of information, which can be seen by looking at the example of the moves $d4$ and $e3$:
+\begin{align}
+    v_{d4}&=\sum_{k=1}^{2}\text{ASCII}(d4)=\text{ASCII}(d)+\text{ASCII}(4)=100+52=152\\
+    v_{e3}&=\sum_{k=1}^{2}\text{ASCII}(e3)=\text{ASCII}(e)+\text{ASCII}(3)=101+51=152\\
+\end{align}
+
+As seen, each of these different moves maps to the same numerical value, causing our model to be unable to distinguish between them and effectively recognize each unique move in the chess game.
+
+To remedy this, a new method was implemented that maps each move to a unique and \textit{distinct} hash value. Now, for each move $j$ of the set of all $q$ games, the notation strings were padded on the left with the character \textbackslash0 (ASCII value of 0) so that they all have identical length $\ell_j$. This is equivalent to for each column $j$ of $Q$, the lengths of the move strings were made equivalent. Next, for each move $Q_{ij}=n_{ij}$, the hash was generated with the following equation:
+\begin{align}
+    v_{ij}&=\sum_{k=1}^{\ell_j}2^{7*(k-1)}*\text{ASCII}(n_{ij,k})
+\end{align}
+
+To understand this hashing function better and to visualize \textit{why} each move maps to a unique hash, it is simpler to represent the value $v_{ij}$ in binary form. For this, consider the move $d4$ with $\ell=3$ such that it is padded to become the string $\text{\textbackslash}0d4$. So, first, we can represent each character in a binary form as
+\begin{align}
+    \text{ASCII}(\text{\textbackslash}0)&=0b0000000 & \text{ASCII}(d)&=0b1100100 & \text{ASCII}(4)&=0b0110100
+\end{align}
+
+Now, the purpose of $2^{7*(k-1)}$ shifts the $k$th ASCII binary value by $7*(k-1)$ bits to the left, guaranteeing that for each character $n_{ij,k}$, there is no binary overlap between the results. So, the hash value for $d4$ with $\ell=3$ becomes
+\begin{align}\label{eqn:d4hash}
+    v_{d4}&=0b0000000\ 1100100\ 0110100=12852
+\end{align}
+
+As seen, if the $k$th character of a different move $n_{i'j'}$ differs from the $k$th character of the move $n_{ij}$, then the unique 7 bit ASCII value for that specific character $\text{ASCII}(n_{i'j',k})\neq\text{ASCII}(n_{ij,k})$, thus those 7 respective bits will differ, so the hash will also differ. This guarantees orthogonality within the hashes.
+
+However, while this method conserves information about the moves of the game, it introduces another problem: data sparsity and range. Because the method of hashing involves shifting binary values to the left, which is equivalent to multiplying by some number $2^m$, the range of the data can be very large. While $d4$ results in a hash value of 12852, a move with 7 characters can result in a hash on the order of $2^{42}\approx2\times10^{12}$, which is 8 orders of magnitude larger. If we attempt to normalize these data ranges, many inputs will be $\sim0$ with only a few large outliers, causing instabilities and difficulties with gradients. Not only that, but because we only use ASCII characters from (\ref{eqn:ASCII}), out data distribution \textit{cannot} be assumed to be continuous, as many binary values (such as $\text{ASCII}(z)=0b1111010$) never appear in our data. 
+
+To solve this issue, the binary representation of the hash value $v_{ij}$ will be \textit{vectorized} as a series of $p^*$ binary inputs with values $v_{ij,p^*_k}\in\{0,1\}$. So, for example, the hash from (\ref{eqn:d4hash}) becomes the vector
+\begin{align*}
+    \bar v_{ij}=(0\ 0\ 0\ 0\ 0\ 0\ 1\ 1\ 0\ 0\ 1\ 0\ 0\ 0\ 1\ 1\ 0\ 1\ 0\ 0)^T
+\end{align*}
+
+With this method, the number of inputs to our ANN becomes
+\begin{align}\label{eqn:input_size}
+    p&=7*\sum_{j=1}^N\ell_j
+\end{align}
+
+As the ratings of the players ($r_w$ for the white rating and $r_b$ for the black rating) were also optionally considered as a feature for the model, using this binary feature representation of our data, the input for the rating becomes
+\begin{align}
+    v_{i0}&=\begin{cases}
+        1 & r_w>r_b,\\0 & r_w\leq r_b
+    \end{cases}
+\end{align}
+and the number of inputs becomes
+\begin{align}
+    p&=1+7*\sum_{j=1}^N\ell_j
+\end{align}
+
+\subsubsection{Output}
+For the output, there were two classes considered: white wins ($w_w$) and black wins ($w_b$). These are encoded as vectors
+\begin{align}
+    w_w&=(1\ 0)^T & w_b&=(0\ 1)^T
+\end{align}
+with an output layer size of $c=2$.
+
+If considering draws ($w_d$) as a distinct class, the classes can be expanded and defined as 
+\begin{align}
+    w_w&=(1\ 0\ 0)^T & w_b&=(0\ 1\ 0)^T & w_d&=(0\ 0\ 1)^T
+\end{align}
+with an output layer size of $c=3$. However, this case is not explored in this report.
+
+\subsection{Training and Hyperparameter Selection}
+To train the model for each chosen minimum moves $N$, the model architecture was identical, with the exception of the input layer size $p$, which varied based on $N$ in (\ref{eqn:input_size}). The number of epochs was chosen as $e=200$, which caused sufficient convergence while maintaining quick training time, and convergence goals of $\text{error}\leq10^{-2}$ and $||\nabla\text{error}||\leq10^{-12}$ were used. These goal values were not precisely selected, and instead were simply selected to be small enough to ensure that each training iteration reached the maximum number of desired epochs. For each model, regularization was also implemented to aid in convergence, with specific value depending on the respective value of $N$.
+
+To train the models, resilient backpropagation was used with a cross entropy loss function. The chosen values of $N$ and their respective regularization constants were selected as
+\begin{align}
+    N&\in\{0^*,\ 2,\ 10,\ 20,\ 30,\ 50\}\\
+    \lambda&\in\{0^*,\ 0.01,\ 0.15,\ 0.3,\ 0.5,\ 0.92\}
+\end{align}
+with $0\leq\lambda\leq1$ and the $^*$ representing using \textit{only} rating as an input with no moves considered. All games with moves $\leq N$ were used, and all others discarded during preprocessing. If draws were excluded, all games resulting in that outcome were also discarded. Finally, the remaining data was split 70\%/30\% into training and testing sets.
+
+\section{Results}
+To validate the model on the testing set after training, the accuracy ($A$), precision ($P$), recall ($R$), and F1 score ($F_1$) were calculated for each of the classes. These results were then averaged together to get an overall description of the model performance. In the case of binary classification (white versus black winner), this averaging is reasonable as the number of games for both classes is near equal. However, if draws are considered, this averaging is not sufficient due to the unequal class distributions, with significantly less draws than white or black victories.
+Figure \ref{fig:metrics_rf} displays the trend of classification metrics versus number of moves considered, and Table \ref{tab:metrics_rf} gives the averaged numerical values of the results.
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.5\textwidth]{Figures/metrics_r8_e200_of_rf_df_dyf.jpg}
+    \captionsetup{justification=centering}
+    \caption{Classification metrics for chess prediction model excluding player ratings}
+    \label{fig:metrics_rf}
+\end{figure}
+
+\begin{table}[htb]
+    \small
+    \centering
+    \captionsetup{justification=centering}
+    \caption{Classification metrics for chess prediction model excluding player ratings}
+    % \renewcommand{\arraystretch}{1.5}
+    \begin{tabular}{|M{0.12\textwidth}|M{0.12\textwidth}|M{0.12\textwidth}|M{0.12\textwidth}|M{0.12\textwidth}|}
+    \hline
+    $N$ & $A$ & $P$ & $R$ & $F_1$\\\hline
+    2 & 0.536 & 0.528 & 0.523 & 0.509\\\hline
+    10 & 0.542 & 0.540 & 0.539 & 0.539\\\hline
+    20 & 0.570 & 0.570 & 0.570 & 0.569\\\hline
+    30 & 0.595 & 0.595 & 0.595 & 0.595\\\hline
+    50 & 0.644 & 0.644 & 0.644 & 0.644\\\hline
+    \end{tabular}
+    \label{tab:metrics_rf}
+\end{table}
+
+As seen, as $N$ increases, the model performs better and is able to predict more games accurately, suggesting that it is ``learning'' something about what moves tend to lead to a victory for each player. Also, as expected, when the number of moves considered is very small, the accuracy is $\sim50\%$, although even with only $N=2$, there seems to be some ability to distinguish between what player will win ($A=0.536$). In theory, as $N$ continues to increase, the accuracy of the model will improve. However, fewer games last a large number of moves, so more data would need to be gathered to properly train and test the results.
+
+As much of this report was dedicated to proper feature engineering for the input, as a comparison, Figure \ref{fig:metrics_rf_old} and Table \ref{tab:metrics_rf_old} show the metrics using the \textit{naive} method of move encoding. As seen, the model does not perform as well for all values of $N$. However, with that being said, the performance is not significantly different, with $N=50$, for example, the hashing method only resulting in 1.1\% more accuracy in predictions than the encoding method in (\ref{eqn:old}). This suggests that the loss of information is not that meaningfully significant, perhaps because even if two moves overlap values, the \textit{same} move will always map to the \textit{same} value, which still results in enough distinct information for the model to identify trends and patterns.
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.5\textwidth]{Figures/metrics_r8_e200_ot_rf_df_dyf.jpg}
+    \captionsetup{justification=centering}
+    \caption{Classification metrics for chess prediction model excluding player ratings (using method (\ref{eqn:old}))}
+    \label{fig:metrics_rf_old}
+\end{figure}
+
+\begin{table}[htb]
+    \small
+    \centering
+    \captionsetup{justification=centering}
+    \caption{Classification metrics for chess prediction model excluding player ratings (using method (\ref{eqn:old}))}
+    % \renewcommand{\arraystretch}{1.5}
+    \begin{tabular}{|M{0.12\textwidth}|M{0.12\textwidth}|M{0.12\textwidth}|M{0.12\textwidth}|M{0.12\textwidth}|}
+    \hline
+    $N$ & $A$ & $P$ & $R$ & $F_1$\\\hline
+    2 & 0.530 & 0.528 & 0.523 & 0.412\\\hline
+    10 & 0.524 & 0.519 & 0.512 & 0.464\\\hline
+    20 & 0.553 & 0.550 & 0.549 & 0.548\\\hline
+    30 & 0.584 & 0.584 & 0.583 & 0.583\\\hline
+    50 & 0.633 & 0.634 & 0.634 & 0.633\\\hline
+    \end{tabular}
+    \label{tab:metrics_rf_old}
+\end{table}
+
+\FloatBarrier
+Figure \ref{fig:metrics_rt} and Table \ref{tab:metrics_rt} show the classification metrics when player rating is considered. When compared to the results without the rating (Figure \ref{fig:metrics_rf} and Table \ref{tab:metrics_rf}), the accuracy is increased in \textit{all} cases, with the maximum accuracy reaching 67.3\% after 50 moves (a 2.9\% increase over excluding player ratings). Not only that, but with \textbf{no} moves considered and \textit{only} player rating, the model is 64.6\% accurate, which is \textit{better} than the rating-excluded model after 50 moves. This suggests that the better chess player will win $\sim65\%$ of the time.
+However, the trend is not so linear and clear when ratings are considered, as the performance of the model is actually \textit{worse} for $N=\{10,\ 20,\ 30\}$. The reason for this can be due to the number of inputs considered, with the rating difference only accounting for 1 input node out of potentially hundreds or thousands. Since it evidently plays such a large role in the outcome of the match and the performance of the model, when more moves are considered, increasing $p$, it becomes more difficult to properly train all of the weights of the network. Not only that, but if the regularization is increased, as it must be for stability for large input sizes, this ``suppresses'' the weights for the rating node, thus reducing its contribution and causing the moves to become more important, potentially resulting in the loss of performance that is seen. But, when the moves are very large (such as $N=50$, the system is already effective at properly predicting the outcome $A=64.6\%$, so adding the player rating no longer affects the outcome as much, as the rating can be ``embedded'' into the player making ``better'' moves. Because of this, it is hypothesized that for even larger values of $N$, the two curves (with and without player rating) will converge to the same model.
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.5\textwidth]{Figures/metrics_r8_e200_of_rt_df_dyf.jpg}
+    \captionsetup{justification=centering}
+    \caption{Classification metrics for chess prediction model including player ratings}
+    \label{fig:metrics_rt}
+\end{figure}
+
+\begin{table}[htb]
+    \small
+    \centering
+    \captionsetup{justification=centering}
+    \caption{Classification metrics for chess prediction model including player ratings}
+    % \renewcommand{\arraystretch}{1.5}
+    \begin{tabular}{|M{0.12\textwidth}|M{0.12\textwidth}|M{0.12\textwidth}|M{0.12\textwidth}|M{0.12\textwidth}|}
+    \hline
+    $N$ & $A$ & $P$ & $R$ & $F_1$\\\hline
+    0 & 0.646 & 0.646 & 0.646 & 0.646\\\hline
+    2 & 0.655 & 0.655 & 0.655 & 0.654\\\hline
+    10 & 0.632 & 0.631 & 0.631 & 0.631\\\hline
+    20 & 0.629 & 0.629 & 0.629 & 0.629\\\hline
+    30 & 0.632 & 0.631 & 0.631 & 0.631\\\hline
+    50 & 0.673 & 0.673 & 0.673 & 0.673\\\hline
+    \end{tabular}
+    \label{tab:metrics_rt}
+\end{table}
+
+\section{Discussion and Conclusion}
+This project sought to generate a model to determine, in the absence of all other information and knowledge of chess, how many moves are required for an ANN to accurately predict the winner (white or black) of a chess game. As seen in Figure \ref{fig:metrics_rf}, even two moves (white's first move and black's first move) are enough to perform better than just random classification ($A\sim50\%$). However, as the number of moves increases, the model becomes better and better at predicting the winner, with the accuracy increasing to $64.4\%$ when looking at games with at least $N=50$ moves. While perhaps not groundbreaking, I do think this is fascinating how the model can identify trends like this.
+
+What are the applications of this project? Without imparting more intelligence into the system, not many. It is my goal to improve my chess skills, and towards that end, this model is only marginally useful. I can potentially input the move sequences of my own games and determine if I should ``win'' or ``lose'', but as mentioned previously, this model does not predict the ``next best move'' or otherwise have any knowledge of the state of the game.
+
+Therefore, to improve the model, several additions can be made. 
+First and foremost, more preprocessing can be conducted on the data and ``hard-coded'' rules can be implemented to allow the model to make more intelligent decisions about the data. An example of this is to look for the \textit{checkmate} symbol ($\#$) in the move strings. If this is observed, then it is automatically known what player is victorious.
+Additionally, \textit{captures} can be identified using the $x$ symbol in the notation, so any move that captures a piece can be filtered separately and analyzed in greater detail, as it is often these captures that lead to victorious game states. Through these captures, the total number of material points for each side can be determined\footnote{All chess pieces have a ``value'' corresponding to their power. The side that has greater material value worth of pieces remaining often has an advantage in the game. For chess: pawns $=1$, knights and bishops $=3$, rooks $=5$, and the queen $=9$. The king has no determined value. Each player begins the game with 39 points of material.} and the winning player can be guessed using this information (this information would be fed in as a separate input).
+
+While these additions would no doubt be beneficial for the model, they would result in the construction of an actual chess engine, which is much beyond the scope of this project\footnote{Although something I can certainly continue to improve upon in the future.}. In the context of the goal originally being to explore ML techniques and apply them to a game that I wish to learn, this project is successful. With an over 60\% accuracy rate, it can even be used to gamble on different chess game outcomes --- there's an application if I've ever heard one: \textit{money making}!
+
+% \verbatiminput{./Code/1_1}
+% \vspace{0.125in}
+
+\end{document}
