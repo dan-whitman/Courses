@@ -1,0 +1,392 @@
+%%%%% DOCUMENT CLASS
+\documentclass[11pt]{article}
+
+%%%%% IMPORTING PACKAGES
+\usepackage{geometry} % page format
+\usepackage{setspace} % page format
+\usepackage{amsmath, amsthm, amssymb} % math stuff
+\usepackage{mathtools} % math stuff
+\usepackage{mathrsfs} % math stuff
+\usepackage{empheq} % math stuff
+\usepackage{cancel} % math stuff
+\usepackage{tikz} % for making figures
+\usepackage{graphicx} % for figures
+\usepackage{placeins} % for figure placement
+\usepackage{caption, subcaption} % for figures
+\usepackage{enumitem} % for lists
+\usepackage{verbatim} % for pasting .txt files
+\usepackage{array} % table stuff
+\usepackage{threeparttable} % table stuff
+\usepackage{tabularx} % table stuff
+\usepackage{multirow} % table stuff
+\usepackage{colortbl} % table stuff
+\usepackage{booktabs} % table stuff
+\usepackage{pdfpages} % for importing pdfs
+\usepackage{hyperref} % for hyperlinks
+\usepackage{titletoc} % for TOC
+\usepackage[table,dvipsnames]{xcolor} % for text coloring
+\usepackage[backend=biber,sorting=none,style=numeric-comp]{biblatex} % for references
+\usepackage{lipsum} % for filler
+\usepackage{comment} % for comments
+\usepackage{minted} % for code listings
+% \usepackage{listings} % for code listings (alternative option)
+
+%%%%% CONFIGURING PACKAGE SETTINGS
+% paper size
+\geometry{letterpaper,left=1in,top=1in,right=1in,bottom=1in}
+
+% line spacing
+% \singlespacing
+\onehalfspacing
+% \doublespacing
+% \setstretch{1.25}
+
+% graphics stuff
+\graphicspath{ {./Figures/} }
+\allowdisplaybreaks[1]
+
+% links
+\hypersetup{colorlinks=true, linkcolor=red, filecolor=magenta, urlcolor=black, citecolor=blue}
+
+% adding bib
+\addbibresource{bib.bib}
+
+% list customization
+\setlist[enumerate]{itemsep=1pt}
+
+%%%%% CREATING CUSTOM COMMANDS
+% custom page numbering
+\newcommand{\mainmatter}{\clearpage\setcounter{page}{1}\pagenumbering{arabic}}
+\newcommand{\appendixpagenumbering}{\clearpage\pagenumbering{arabic}\renewcommand{\thepage}{A-\arabic{page}}}
+
+% TOC customization
+\newcommand\innercontentsname[1]{%
+Contents for section~\ref{#1}}
+
+% custom table columns
+\newcolumntype{P}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{M}[1]{>{\centering\arraybackslash}m{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}m{#1}}
+\renewcommand\tabularxcolumn[1]{m{#1}}
+
+% whatever math operators we need
+\DeclareMathOperator{\sgn}{sgn}
+\DeclareMathOperator{\acos}{acos}
+\DeclareMathOperator{\atantwo}{atan2}
+\DeclareMathOperator{\spec}{Spec}
+\DeclareMathOperator{\rank}{Rank}
+
+% math configuration
+\setcounter{MaxMatrixCols}{12}
+
+%%%%% DOCUMENT
+\begin{document}
+
+%%%%% TITLE PAGE
+\begin{titlepage}
+\begin{center}
+    \vspace*{\fill}
+    {\Huge Engineering Collective Intelligence}\\
+    {\large MAE 6870 Homework 4}
+
+    \vspace{4\baselineskip}
+    Daniel Whitman\\
+    % Engineering Collective Intelligence (MAE 6870)\\
+    12/18/2026
+\end{center}
+
+% \vspace{4\baselineskip}
+% \noindent \textbf{ABSTRACT:}
+% \noindent 
+
+\vspace*{\fill}
+\end{titlepage}
+
+%%%%% ABSTRACT PAGE
+% \clearpage
+% \pagenumbering{gobble}
+% \section*{ABSTRACT}
+% \noindent Words
+
+%%%%% ACTUAL REPORT
+\mainmatter
+\section*{AI STATEMENT}
+I did not use AI for this assignment outside of the AI summary that Google provides when searching something up, which was all related to how to implement something in Python (e.g., how to create a bar chart in Python, etc.).
+
+\section*{PROBLEM SOLUTIONS}
+\subsection*{1. Accurate information}
+Implement simulation code for both allocation rules (market-based and threshold-based) with accurate information, $\hat c_{ij}=c_{ij}$, according to the setup described under Simulation Parameters. Evaluate $F$, $E$, and $B$ for each of the independent trials, and visualize the average performance of the two methods across the 200 independent trials with bar charts, showing standard-deviation error bars. Describe and interpret any differences you observe in collection efficiency and workload balance.
+
+\subsubsection*{ANSWER:}
+Figure \ref{fig:accurate} shows the fraction of demand met $(F)$, effort per unit $(E)$, and work imbalance $(B)$ for a simulation with accurate information $\hat c_{ij}=c_{ij}$ for $N=24$ robots for $M=4$ patches with a total of $D=20$ demands to be met for both a market-based allocation method and a threshold-based allocation method. As seen, in terms of $F$, both methods are similar, but with the market-based allocation $F_m=1$ and the threshold-based allocation $F_t<1$. This makes sense, as for $N>D$, there will always be enough robots to fill the task demands with the market-based method, so $F\equiv1$. However, for thresholding, since there is no central auctioneer ensuring that all demand is filled, and due to the random nature of it, there is a non-zero chance that the distribution of robots allocated to the task across the simulation steps is not complete, as in perhaps 5 robots remain idle so only 19 of the 20 task demands are met. In terms of $E$, the market-based allocation also outperforms the threshold-based allocation, as the tasks are assigned to the robot with the minimal cost each round, so the effort remains low, while when thresholding, there is a non-zero chance that a robot selects a non-optimal task to perform, thus increasing the overall group effort. Finally, in terms of $B$, however, threshold-based allocation seems to outperform market-based allocation. If \textit{all} robots are performing a task (since in this simulation each robot can only complete one task per iteration), $B=0$, as there are no idle members. However, in this simulation, $N>D$, so we should \textit{expect} that not all robots are doing something, as there is simply not enough demand to go around, so some remain idle while others complete the task. However, in the market-based algorithm, the allocation at every collection step is \textit{constant}, and so the \textit{same} robots do the \textit{same} task every single time, while others do \textit{nothing} the entire trial. However, for threshold-based allocation, since the distribution of robots allocated to a task is stochastic, the same robot can do a different task every collection iteration, and there is only a very-low chance that a single robot will do \textit{nothing} the entire trial, this distributing the work more across the group, causing $B_t<B_m$.
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.9\textwidth]{Figures/accurate_information.png}
+    \captionsetup{justification=centering}
+    \caption{Fraction of demand met $(F)$, effort per unit $(E)$, and work imbalance $(B)$ for a simulation with accurate information $\hat c_{ij}=c_{ij}$ for $N=24$ robots for $M=4$ patches with a total of $D=20$ demands to be met for both a market-based allocation method and a threshold-based allocation method.}
+    \label{fig:accurate}
+\end{figure}
+
+\clearpage
+\subsection*{2. Inaccurate information}
+Repeat Part 1 with varying levels of uncertainty in the task costs,
+\begin{align*}
+    \hat c_{ij}&=\max\{0.05,c_{ij}+\sigma Z_{ij}\} & Z_{ij}&\overset{\text{idd}}{\sim}\mathcal N(0,1) & \sigma\in\{0,1,4,8,16\}\,.
+\end{align*}
+Draw $Z$ once per trial, hold it fixed throughout the run, and reuse it across noise levels; simulate the allocation according to the established protocol at each of the noise levels and plot mean $F$, $E$, and $B$ against $\sigma$, with standard-deviation error bars.
+
+Discuss how the relative performance of the two methods changes with uncertainty. Does either method perform better on every metric? Are there any other metrics that would be useful for comparing these? Which method would you choose under high noise? What about low noise?
+
+\subsubsection*{ANSWER:}
+Figure \ref{fig:inaccurate} shows the change in $F$, $E$, and $B$ for the market-based allocation and threshold-based allocation methods as the robot cost estimation noise $(\sigma)$ increases. As seen, for market-based allocation, $F$ and $B$ remain invariant against $\sigma$. This is not surprising, as since $N>D$, all demand will be met regardless of cost estimation noise (constant $F$), and there will always be the same robots \textit{idle} ($N-D$) each round (constant $B$). However, $E$ changes for the market-based allocation as the estimation noise increases. This makes sense, as when the robots become increasingly \textit{bad} at estimating what task is optimal for them, it becomes essentially the same as picking a task at random, especially when the scale of the noise $\sigma>4$ becomes much greater than the actual cost range of the tasks $\text{cost}\in[0.2,0.2+2\sqrt 2]$. Therefore, the noise will dominate the selection (it becomes random), which is similar to the approach for threshold-based allocation, where a robot selects its task randomly based on its current thresholds. Conversely, threshold-based allocation seems to retain steady metrics no matter the noise level, which is interesting. $B_t$ does increase slightly as $\sigma$ grows, which can be explained by the random chance of a robot's threshold for a patch growing very large due to a high-estimation of the cost, thus it is more likely to remain idle than to perform the task (thus decreasing the amount of time it contributes to the work balance).
+
+Overall, while market-based allocation was always superior to threshold-based allocation in terms of $F$, threshold-based allocation was always superior to market-based allocation in terms of $B$, and they both reached similar results for $E$ as $\sigma$ grew. For less noise estimation, I would prefer to use market-based allocation, as it will guarantee that every task demand is met $F_m\equiv 1$ when $N>D$, but it can become cumbersome and slow to implement when the number of robots and tasks grows very large. For noisier estimations (or for large size $N$), I would use threshold-based allocation, as it achieves nearly identical metrics in terms of $F$ and $E$ as market-based allocation while more-evenly distributing the work across the robots throughout the collection steps each trial.
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.9\textwidth]{Figures/inaccurate_information.png}
+    \captionsetup{justification=centering}
+    \caption{Fraction of demand met $(F)$, effort per unit $(E)$, and work imbalance $(B)$ versus estimation noise $(\sigma)$ for $N=24$ robots for $M=4$ patches with a total of $D=20$ demands to be met for both a market-based allocation method and a threshold-based allocation method.}
+    \label{fig:inaccurate}
+\end{figure}
+
+%%%%% REFERENCES
+% \clearpage
+% \printbibliography[title={\textbf{REFERENCES}}]
+
+%%%% APPENDIX
+\appendix\appendixpagenumbering
+\section{CODE}\label{app:code}
+\subsection{SIMULATION CODE}
+\begin{minted}[fontsize=\footnotesize, breaklines]{python}
+# initializing the simulation
+depot_coords = config.rng.uniform(low=0.0, high=1.0, size=(config.N, 2)) # depot coordinates for all simulations (2D)
+
+F_market = np.zeros((config.S, config.T)) # initial F value for each trial and noise
+F_thresh = np.zeros((config.S, config.T))
+E_market = np.zeros((config.S, config.T)) # initial E value for each trial and noise
+E_thresh = np.zeros((config.S, config.T))
+B_market = np.zeros((config.S, config.T)) # initial B value for each trial and noise
+B_thresh = np.zeros((config.S, config.T))
+
+# running the simulation
+for trial_idx in range(config.T): # for each trial
+    print(f'\nTrial: {trial_idx + 1}') # show which trial simulation is on
+
+    z = config.rng.normal(loc=0.0, scale=1.0, size=(config.N, config.M)) # find zij for all robots for trial
+
+    for sigma_idx, sigma in enumerate(config.sigmas): # for each noise level in trial trial
+        print(f'Sigma: {sigma}')
+
+        # run the market simulation and calculate metrics
+        assignments_market, collected_resources_market = AllocateMarket(
+            patch_coords=config.patch_coords, depot_coords=depot_coords, initial_demands=config.initial_demands, K=config.K, z=z, sigma=sigma
+        )
+
+        F_market[sigma_idx, trial_idx] = MetricFraction(collected_resources=collected_resources_market[50:, :], demands=config.initial_demands)
+        E_market[sigma_idx, trial_idx] = MetricEffort(collected_resources=collected_resources_market[50:, :], assignments=assignments_market[50:, :], patch_coords=config.patch_coords, depot_coords=depot_coords)
+        B_market[sigma_idx, trial_idx] = MetricImbalance(assignments=assignments_market[50:, :])
+
+        # add threshold stuff here
+        assignments_thresh, collected_resources_thresh = AllocateThreshold(
+            patch_coords=config.patch_coords, depot_coords=depot_coords, initial_demands=config.initial_demands, K=config.K, z=z, sigma=sigma
+        )
+
+        F_thresh[sigma_idx, trial_idx] = MetricFraction(collected_resources=collected_resources_thresh[50:, :], demands=config.initial_demands)
+        E_thresh[sigma_idx, trial_idx] = MetricEffort(collected_resources=collected_resources_thresh[50:, :], assignments=assignments_thresh[50:, :], patch_coords=config.patch_coords, depot_coords=depot_coords)
+        B_thresh[sigma_idx, trial_idx] = MetricImbalance(assignments=assignments_thresh[50:, :])
+\end{minted}
+
+\clearpage
+\subsection{ALLOCATION CODE}
+\begin{minted}[fontsize=\footnotesize, breaklines]{python}
+##### MARKET-BASED ALLOCATION FUNCTION (runs the market-based allocation algorithm)
+def AllocateMarket(patch_coords: np.ndarray, depot_coords: np.ndarray, initial_demands: tuple, K: int, z: np.ndarray, sigma: float) -> tuple[np.ndarray, np.ndarray]:
+    # find number of robots and patches
+    N, _ = np.shape(depot_coords)
+    M, _ = np.shape(patch_coords)
+
+    # create initial robot assignments and collected resources (np.nan is idle)
+    assignments = np.full((K, N), np.nan) # start with all idle
+    collected_resources = np.zeros((K, M)) # start with no resources collected
+
+    # create robot cost for each patch
+    costs = np.zeros((N, M))
+    for robot_idx in range(N): # for each robot
+        for patch_idx in range(M): # for each patch
+            costs[robot_idx, patch_idx] = MeasureCostEstimate(patch_coords=patch_coords, depot_coords=depot_coords, robot_idx=robot_idx, patch_idx=patch_idx, zij=z[robot_idx, patch_idx], sigma=sigma) # measure cost for task
+
+    # run market-based allocation
+    for k in range(K): # for each sequential step
+        D = np.sum(np.array(initial_demands)) # total number of assignment slots
+        demands = np.array(initial_demands) # remaining demand slots
+        step_costs = np.copy(costs) # start with initial costs matrix
+
+        for _ in range(D): # for each demand slot (each bidding round)
+            min_robot_indices = np.argmin(step_costs, axis=0) # find minumum cost robot for each patch (column)
+            min_costs = step_costs[min_robot_indices, np.arange(0, M)] # extract minimum costs as vector
+
+            for min_patch_idx, _ in enumerate(min_robot_indices): # remove patches with 0 demands from bidding
+                if demands[min_patch_idx] == 0: min_costs[min_patch_idx] = np.inf # ignore costs
+
+            min_patch_idx = np.argmin(min_costs) # find patch with minimum cost
+            min_robot_idx = min_robot_indices[min_patch_idx] # find robot for that patch
+
+            demands[min_patch_idx] -= 1 # subtract from demand
+            assignments[k, min_robot_idx] = min_patch_idx # assign patch to robot
+            step_costs[min_robot_idx, :] = np.inf # remove robot's costs from matrix
+
+        collected_resources[k, :] = MeasureResources(assignments=assignments, demands=initial_demands, k=k) # calculate collected resources at step
+
+    # return final sequence allocation
+    return assignments, collected_resources
+
+##### THRESHOLD-BASED TASK ALLOCATION FUNCTION (runs the threshold-based allocation algorithm)
+def AllocateThreshold(patch_coords: np.ndarray, depot_coords: np.ndarray, initial_demands: tuple, K: int, z: np.ndarray, sigma: float) -> tuple[np.ndarray, np.ndarray]:
+    # find number of robots and patches
+    N, _ = np.shape(depot_coords)
+    M, _ = np.shape(patch_coords)
+
+    # create initial robot assignments and collected resources (np.nan is idle)
+    assignments = np.full((K, N), np.nan) # start with all idle
+    collected_resources = np.zeros((K, M)) # start with no resources collected
+
+    # create robot threshold for each patch
+    thresholds = np.zeros((N, M))
+    for robot_idx in range(N): # for each robot
+        for patch_idx in range(M): # for each patch
+            thresholds[robot_idx, patch_idx] = 0.5 * MeasureCostEstimate(patch_coords=patch_coords, depot_coords=depot_coords, robot_idx=robot_idx, patch_idx=patch_idx, zij=z[robot_idx, patch_idx], sigma=sigma) # measure threshold for task
+
+    # run threshold-based allocation
+    for k in range(K): # for each sequential step
+        if k != 0: assignments[k, :] = np.copy(assignments[k - 1, :]) # start from last assignment
+
+        robot_indices = config.rng.permutation(np.arange(N)) # generate random robot index ordering
+
+        for robot_idx in robot_indices: # for each robot
+            if config.rng.uniform(low=0.0, high=1.0) <= 0.2: # if the robot reconsiders is current task
+                assignments[k, robot_idx] = np.nan # remove from assignment
+
+                demands = np.array(initial_demands) - MeasureNumbers(assignments=assignments, demands=initial_demands, k=k) # find unmet demand for each patch
+                stimulus = np.max(np.vstack((demands, np.zeros(M))), axis=0) # find stimulus for each patch for robot
+                weights = stimulus ** 2 / (stimulus ** 2 + thresholds[robot_idx, :] ** 2) # calculate weight for each patch
+
+                probs = MeasureSelect(weights=weights, w0=0.05) # calculate probability for each task assignment
+                tasks = np.append(np.arange(M), np.nan) # possible task assignments
+                assignments[k, robot_idx] = config.rng.choice(tasks, p=probs) # select random task assignment
+
+        collected_resources[k, :] = MeasureResources(assignments=assignments, demands=initial_demands, k=k) # calculate collected resources at step
+
+    # return final sequence allocation
+    return assignments, collected_resources
+\end{minted}
+
+\clearpage
+\subsection{MEASUREMENT CODE}
+\begin{minted}[fontsize=\footnotesize, breaklines]{python}
+##### TRUE COST MEASUREMENT FUNCTION (calculates true cost for robot i in round trip to patch j)
+def MeasureCostTrue(patch_coords: np.ndarray, depot_coords: np.ndarray, robot_idx: int, patch_idx: int) -> float:
+    # calculating cost
+    return 0.2 + 2 * np.linalg.norm(depot_coords[robot_idx, :] - patch_coords[patch_idx, :])
+
+##### ESTIMATE COST MEASUREMENT FUNCTION (calculates estimated cost for robot i in round trip to patch j)
+def MeasureCostEstimate(patch_coords: np.ndarray, depot_coords: np.ndarray, robot_idx: int, patch_idx: int, zij: float, sigma: float) -> float:
+    # first find true cost
+    cij = MeasureCostTrue(patch_coords=patch_coords, depot_coords=depot_coords, robot_idx=robot_idx, patch_idx=patch_idx)
+
+    # adding noise and returning
+    return np.max(np.array([0.05, cij + sigma * zij]))
+
+##### ROBOT NUMBER MEASUREMENT FUNCTION (returns number of robots working on each patch during interval k)
+def MeasureNumbers(assignments: np.ndarray, demands: tuple, k: int) -> np.ndarray:
+    # find number of patches and initialize vector
+    M = len(demands)
+    robot_nums = np.zeros(M)
+
+    # calculate number of robots at each patch and return 
+    for patch_idx in range(M): # for each patch
+        robot_nums[patch_idx] = np.count_nonzero(assignments[k, :] == patch_idx)
+
+    return robot_nums # excluding final nan entry
+
+##### RESOURCE COLLECTED MEASUREMENT FUNCTION (returns how many resources were collected from each patch)
+def MeasureResources(assignments: np.ndarray, demands: tuple, k: int) -> np.ndarray:
+    # find number of robots at each patch
+    robot_nums = MeasureNumbers(assignments=assignments, demands=demands, k=k)
+
+    # return resources collected
+    return np.min(np.vstack((robot_nums, np.array(demands))), axis=0)
+
+##### TASK SELECTION FUNCTION (returns probabilities for each task assignment for robot)
+def MeasureSelect(weights: np.ndarray, w0: float) -> np.ndarray:
+    # calculate probability for each patch and idle and return
+    dem = w0 + np.sum(weights) # normalization
+    probs = weights / dem # patch weights
+
+    return np.append(probs, w0 / dem)
+\end{minted}
+
+\clearpage
+\subsection{METRIC CODE}
+\begin{minted}[fontsize=\footnotesize, breaklines]{python}
+##### FRACTION DEMAND FUNCTION (calculates fraction of the demand that is met for given resources)
+def MetricFraction(collected_resources: np.ndarray, demands: tuple) -> float:
+    # find number of trials and patches
+    K, _ = np.shape(collected_resources) # K = number of sample trials, n = number of patches
+
+    # calculate fraction and return
+    num = np.sum(np.sum(collected_resources, axis=1))
+    dem = K * np.sum(np.array(demands))
+
+    return num / dem
+
+##### EFFORT PER COLLECTED UNIT FUNCTION (calculates the effort from robots per collected resource)
+def MetricEffort(collected_resources: np.ndarray, assignments: np.ndarray, patch_coords: np.ndarray, depot_coords: np.ndarray) -> float:
+    # find number of trials, patches, and robots
+    K, N = np.shape(assignments)
+
+    # calculate fraction
+    num = 0
+    for k in range(K): # for each trial
+        for robot_idx in range(N): # for each robot
+            if ~np.isnan(assignments[k, robot_idx]): num += MeasureCostTrue(patch_coords=patch_coords, depot_coords=depot_coords, robot_idx=robot_idx, patch_idx=int(assignments[k, robot_idx])) # find true cost and sum
+
+    dem = np.sum(np.sum(collected_resources, axis=1))
+
+    return num / dem
+
+##### ROBOT ACTIVE INTERVAL FUNCTION (calculates number of active intervals for robot i)
+def MetricActiveIntervals(assignments: np.ndarray, robot_idx: int) -> float:
+    # calculate number of active intervals
+    return np.sum(~np.isnan(assignments[:, robot_idx]) * 1.0)
+
+##### AVERAGE ROBOT ACTIVE INTERVAL FUNCTION (calculates average active intervals for all robots)
+def MetricAverageIntervals(assignments: np.ndarray) -> float:
+    # find number of robots
+    _, N = np.shape(assignments)
+
+    # calculate average and return
+    W_avg = 0
+    for robot_idx in range(N): # for each robot
+        W_avg += MetricActiveIntervals(assignments=assignments, robot_idx=robot_idx) # find active intervals for that robot
+
+    return W_avg / N
+
+##### WORKLOAD IMBALANCE FUNCTION (calculates workload imbalance of group)
+def MetricImbalance(assignments: np.ndarray) -> float:
+    # find number of robots
+    _, N = np.shape(assignments)
+
+    # find average imbalance
+    W_avg = MetricAverageIntervals(assignments=assignments)
+
+    # calculate work imbalance and return
+    B = 0
+    for robot_idx in range(N): # for each robot
+        B += (MetricActiveIntervals(assignments=assignments, robot_idx=robot_idx) - W_avg) ** 2
+
+    return np.sqrt(B / N) / W_avg
+\end{minted}
+
+\end{document}
