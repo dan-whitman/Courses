@@ -80,4 +80,7 @@ if __name__ == '__main__':
     fig_formation_des.savefig(str(config.FIG_DIR / f'formation_des_{config.args.dim}d'), dpi=300, bbox_inches='tight')
 
     # showing results
-    plt.show()
+    plt.show(block=False)
+    plt.pause(interval=1.0)
+    input('HOLDING')
+    plt.close('all')
