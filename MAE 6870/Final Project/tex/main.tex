@@ -1,0 +1,822 @@
+%%%%% DOCUMENT CLASS
+\documentclass[11pt]{article}
+
+%%%%% IMPORTING PACKAGES
+\usepackage{geometry} % page format
+\usepackage{setspace} % page format
+\usepackage{amsmath, amsthm, amssymb} % math stuff
+\usepackage{mathtools} % math stuff
+\usepackage{mathrsfs} % math stuff
+\usepackage{empheq} % math stuff
+\usepackage{cancel} % math stuff
+\usepackage{tikz} % for making figures
+\usepackage{graphicx} % for figures
+\usepackage{placeins} % for figure placement
+\usepackage{caption, subcaption} % for figures
+\usepackage{enumitem} % for lists
+\usepackage{verbatim} % for pasting .txt files
+\usepackage{array} % table stuff
+\usepackage{threeparttable} % table stuff
+\usepackage{tabularx} % table stuff
+\usepackage{multirow} % table stuff
+\usepackage{colortbl} % table stuff
+\usepackage{booktabs} % table stuff
+\usepackage{pdfpages} % for importing pdfs
+\usepackage{hyperref} % for hyperlinks
+\usepackage{titletoc} % for TOC
+\usepackage[table,dvipsnames]{xcolor} % for text coloring
+\usepackage[backend=biber,sorting=none,style=numeric-comp]{biblatex} % for references
+\usepackage{lipsum} % for filler
+\usepackage{comment} % for comments
+\usepackage{minted} % for code listings
+% \usepackage{listings} % for code listings (alternative option)
+
+%%%%% CONFIGURING PACKAGE SETTINGS
+% paper size
+\geometry{letterpaper,left=1in,top=1in,right=1in,bottom=1in}
+
+% line spacing
+% \singlespacing
+\onehalfspacing
+% \doublespacing
+% \setstretch{1.25}
+
+% graphics stuff
+\graphicspath{ {./Figures/} }
+\allowdisplaybreaks[1]
+
+% links
+\hypersetup{colorlinks=true, linkcolor=red, filecolor=magenta, urlcolor=black, citecolor=blue}
+
+% adding bib
+\addbibresource{bib.bib}
+
+% list customization
+\setlist[enumerate]{itemsep=1pt}
+
+%%%%% CREATING CUSTOM COMMANDS
+% custom page numbering
+\newcommand{\mainmatter}{\clearpage\setcounter{page}{1}\pagenumbering{arabic}}
+\newcommand{\appendixpagenumbering}{\clearpage\pagenumbering{arabic}\renewcommand{\thepage}{A-\arabic{page}}}
+
+% TOC customization
+\newcommand\innercontentsname[1]{%
+Contents for section~\ref{#1}}
+
+% custom table columns
+\newcolumntype{P}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{M}[1]{>{\centering\arraybackslash}m{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}m{#1}}
+\renewcommand\tabularxcolumn[1]{m{#1}}
+
+% whatever math operators we need
+\DeclareMathOperator{\sgn}{sgn}
+\DeclareMathOperator{\acos}{acos}
+\DeclareMathOperator{\atantwo}{atan2}
+\DeclareMathOperator{\spec}{spec}
+\DeclareMathOperator{\rank}{rank}
+
+% math configuration
+\setcounter{MaxMatrixCols}{12}
+
+%%%%% DOCUMENT
+\begin{document}
+
+%%%%% TITLE PAGE
+\begin{titlepage}
+\begin{center}
+    \vspace*{\fill}
+    {\Huge On the Rigidity of Double Bananas\\(and other formations)}\\
+    {\large MAE 6870 Final Project}
+
+    \vspace{4\baselineskip}
+    Daniel Whitman\\
+    % Engineering Collective Intelligence (MAE 6870)\\
+    12/14/2026
+\end{center}
+
+% \vspace{4\baselineskip}
+% \noindent \textbf{ABSTRACT:}
+% \noindent 
+
+\vspace*{\fill}
+\end{titlepage}
+
+%%%%% ABSTRACT PAGE
+% \clearpage
+% \pagenumbering{gobble}
+% \section*{ABSTRACT}
+% \noindent Words
+
+%%%%% ACTUAL REPORT
+\mainmatter
+\section{INTRODUCTION}
+Formation control in multi-agent system is important for coordinating movement, optimizing distributed sensor measurements, and simply ensuring that no two agents will collide with each other while performing their tasks. In class, we studied two forms of formation control: \textit{displacement-based}, which utilized a central consensus point/frame that all agents orient themselves relative to, and \textit{distance-based}, in which the agents monitor and attempt to maintain their distance with respect to other agents. While the displacement-method provides much more rigidity in the formation, as positions are exactly defined, it is complex to define when the formation begins to move or rotate, as everything is relative to that inertial frame. Distance-based methods solve this, as everything is relative, at the expense of losing that ``certainty'' in the formation. In class, we investigated some formation certainties in the form of rigidity and persistence for 2-dimensional planar examples, however, these ideas are more difficult to generalize to higher dimensions, simply because of the additional degrees of freedom (DOF) that are introduced. Additionally, in class we mainly studied \textit{minimally rigid} formations, which still suffered from certain failure modes (as discovered in the third homework), so I wanted to uncover some provable solutions to these.
+
+The main two questions for this project are:
+\begin{enumerate}
+    \item How does higher-dimensional distance-based formation control generalize from the planar cases explored in class?
+    \item How can distance-based formation control failures be mitigated in a strategic and provable way (without simply creating a fully connected/complete graph between the agents)?
+\end{enumerate}
+My goal was to ``walk'' myself through an exploration of higher-dimensional distance-based formation control to observe what transfers from the planar case and what fails, beginning with Laman's theorem \cite{laman_graphs_1970}, discovering if/where it breaks, then following the solutions from there to find the next breaking point, including the solution of the observed ``flipping'' failure modes from the third homework.
+
+
+\section{BACKGROUND}
+\subsection{Mathematical Preliminaries}
+One of the methods to achieve formation control for a multi-agent system is through the ``\textit{distance-based}'' method, in which the agents communicate with each other and attempt to maintain specific \textit{distance-constraints} with each other that define the formation. To formalize the definition of what a formation is, for this project, \cite{sahebsara_formation_2024, garamvolgyi_minimally_2023} will be used, in which a formation can be represented as an undirected graph $\mathcal G$ of vertices (or nodes) and edges $(\mathcal V,\mathcal E)$, such that $\mathcal V=\{1,2,\dots,N\}$ and $\mathcal E=\{(i,j):i,j\in\mathcal V,i\neq j\}\subset\mathcal V\times\mathcal V$. With this definition, the set of neighbors of node $i\in\mathcal V$ is defined as $\mathcal N_i=\{j\in\mathcal V:(i,j)\in\mathcal E\}$. To actually turn this graph into a formation, we apply a \textit{framework} by prescribing each vertex/node/agent with a coordinate position in space such that $x_i\in\mathbb R^d$, where $d$ is the dimension of space we are considering. Therefore, the framework $F$ is the pair $(G,\mathbf x)$ (or $(\mathcal V,\mathcal E,\mathbf x)$) with $\mathbf x=(x_1^T,\dots,x_N^T)^T\in\mathbb R^{Nd}$. This places our graph in physical space with edge that define the ``frame'' of the shape, and so the formation \textit{is} the framework of the graph. For this framework, the \textit{distance constraints} are then $d_{ij}=\|x_i-x_j\|$, which gives the desired spatial distance between nodes $i$ and $j$ in space for the formation. We can now define an edge function using this framework:
+\begin{align}\label{eqn:edge_function}
+    f(\mathbf x)&=\frac12\begin{pmatrix}
+        \dots & \|x_i-x_j\|^2 & \dots
+    \end{pmatrix}^T=\frac12\begin{pmatrix}
+        \dots & d_{ij}^2 & \dots
+    \end{pmatrix}^T\in\mathbb R^{|\mathcal E|},\ (i,j)\in\mathcal E\,,
+\end{align}
+and use it to determine how different frameworks are related. 
+
+We can say that two frameworks $(\mathcal G,\mathbf x),(\mathcal G,\mathbf x')$ for a graph $\mathcal G$ are \textit{equivalent} if $f(\mathbf x)=f(\mathbf x')$, as in the distance between each respective nodes are the same (as in they both satisfy identical distance constraints $d_{ij}$), and we can say they are \textit{congruent} if $\|x_i-x_j\|=\|x_i'-x_j'\|,\forall i,j\in\mathcal V,i\neq j$, which means that \textit{all} nodes are the same respective distance apart in each formation (even those not connected by edges in $\mathcal E$). Congruence means that the formations are identical modulo translation and rotation. If frameworks are equivalent but \textit{not} congruent, they are \textit{ambiguous}, and for this project, the ambiguity comes in the form of a \textit{flip}, where one node is ``flipped'' over the line connecting two other nodes.
+
+When constructing the distance-based, the goal is to have the formation be \textit{rigid}. For a formation $(G,\mathbf x)$ to be rigid, there exists some $\epsilon>0$ such that every \textit{equivalent} formation $(G,\mathbf x)$ with $\|x_i-x_i'\|<\epsilon,\forall i\in\mathcal V$ is \textit{congruent}, which means, in simple terms, that if you pick some ``deformation region'' with radius $\epsilon$ around each node, all other formations with nodes inside that region are simply \textit{translations} and \textit{rotations} of the original formation (i.e., no flip ambiguities). If $\epsilon$ is arbitrarily large, then the formation is \textit{globally rigid}, which means that it is uniquely defined in $\mathbb R^d$. Finally, a formation is \textit{minimally rigid} (not necessarily minimally globally rigid) if the removal of any edge causes it to lose rigidity.
+
+\subsection{Literature Exploration}
+With the formal definitions required for contextualizing distance-based formation control now understood, we will build up ways to guarantee rigidity by exploring the literature. To begin, as explored in class, specifically for $\mathbb R^2$, there is the notion of \textit{Laman's theorem} \cite{laman_graphs_1970} from 1970, which resolves a graph's rigidity by counting DOFs within it. It states that a graph\footnote{If a graph is ``rigid'' then so is its framework.} $\mathcal G=(\mathcal V,\mathcal E)$ is minimally rigid if $|\mathcal E|=2|\mathcal V|-3$ and if every subgraph $g=(v,e)\subset\mathcal G:|e|>2$, $|e|\leq2|v|-3$. With this, it states that there are \textit{just enough} edges for rigidity, and not a single redundant edge. Of course, the graph can have \textit{more} edges, but then it wouldn't be minimally rigid, and minimally rigid graphs are ideal to minimize required communication between agents \cite{sahebsara_formation_2024}. For planar formation control, many algorithms were produced from this theorem (\cite{simroth_banana_2016} highlights a few), but the guarantee about minimal rigidity is restricted to $\mathbb R^2$. Additionally, for large graphs, checking the condition for every subgraph can become a cumbersome problem. It would be ideal to have a more formulaic approach.
+
+Not only that, in many cases, such as for quadrotor formations, agents move in $\mathbf R^3$ (ignoring more complex manifolds such as $SE(3)$ that account for higher-dimensional orientation, as well), and so rigidity needs to be accounted for in these higher-dimensional spaces, as well. Maxwell's condition \cite{maxwell_reciprocal_1870}, proposed 100 years before Laman's theorem \cite{laman_graphs_1970} by analyzing stress equilibrium in structural frames, tries to tackle this question by suggesting a similar ``edge-counting'' DOF method for graphs in general dimensions $\mathbb R^d$, stating that a graph (or structure) is rigid if $|\mathcal E|\geq d|\mathcal V|-\frac{d(d+1)}{2}$. So, for $d=2$, this becomes part of Laman's theorem \cite{laman_graphs_1970} $\left(2|\mathcal V|-\frac{2(3)}{2}=2|\mathcal V|-3\right)$, and for $d=3$, it gives a proposed minimal number of edges for minimal rigidity of $3|\mathcal V|-\frac{3(4)}{2}=3|\mathcal V|-6$. However, Maxwell's condition assumes that \textit{all} edges ``subtract'' a DOF from the system, and there is no additional subgraph condition like Laman's theorem \cite{laman_graphs_1970} that can correct for this discrepancy, as in $d\geq3$, two rigid subgraphs can share 2 nodes \textit{without} there being an edge between them, while in $d=2$, they cannot. A famous example of this is the ``double banana'' formation \cite{simroth_banana_2016} (explored later). Simply put, there are \textit{more} DOFs in higher dimensions that do not need to be considered in $\mathbb R^2$. 
+
+To combat this for higher dimensional spaces, many ideas to test and guarantee formation rigidity have been introduced. In investigating for this project, \cite{simroth_banana_2016} presents a ``kinematic loop'' method that determines the number of cycles within the graph and relates it to the DOFs of the graph, and as a result, is able to determine the rigidity of a formation. With this example, they show that while the ``double banana'' formation with $|\mathcal V|=8$ and $|\mathcal E|=18$ \textit{does} satisfy Maxwell's condition \cite{maxwell_reciprocal_1870}, it is \textit{not} rigid. \cite{bayezit_distributed_2013} proposed a dynamic formation control controller scheme for $d=3$ that relies on Maxwell's condition \cite{maxwell_reciprocal_1870} but intelligently chooses a known-rigid formation for the number of utilized agents, thus avoiding the issue. However, for this project, the central idea to demonstrate rigidity that was examined was on the idea of a graph's \textit{rigidity matrix} \cite{eren_framework_2002,garamvolgyi_minimally_2023,sahebsara_formation_2024,zhang_dynamic_2015}. The rigidity matrix, in terms of multi-agent formation control, was originally proposed by \cite{eren_framework_2002} (as far as I can tell). It is defined for a formation/framework $F=(\mathcal V,\mathcal E,\mathbf x)$ using (\ref{eqn:edge_function}) as
+\begin{align}\label{eqn:R}
+    R(\mathbf x)&=\frac{\partial f(\mathbf x)}{\partial\mathbf x}\in\mathbb R^{|\mathcal E|\times d|\mathcal V|}\,,
+\end{align}
+with each row corresponding to edge $(i,j)\in\mathcal E$ with the form
+\begin{align}\label{eqn:R_expanded}
+    R_{ij}(\mathbf x)&=\begin{pmatrix}
+        0 & \dots & (x_i-x_j)^T & \dots & (x_j-x_i)^T & \dots & 0
+    \end{pmatrix}\,.
+\end{align}
+Using the notion of the rigidity matrix, we can much more systematically and formally determine the rigidity of a framework by observing the \textit{rank} of the matrix \cite{eren_framework_2002,garamvolgyi_minimally_2023}. A framework $F$ will be \textit{minimally rigid} \cite{eren_framework_2002,garamvolgyi_minimally_2023,sahebsara_formation_2024} if
+\begin{align}\label{eqn:R_rank}
+    \rank(R(\mathbf x))=d|\mathcal V|-\frac{d(d+1)}{2}\,,
+\end{align}
+or if it is \textit{full row rank} $(\rank(R(\mathbf x))=|\mathcal E|)$, which looks eerily similar to Maxwell's condition \cite{maxwell_reciprocal_1870}, except now ``degenerate'' and redundant edges are built into the rank condition of the matrix, rather than assumed. 
+
+This rigidity-matrix based method has proven very successful and helpful. For example, \cite{zhang_dynamic_2015} utilizes the notion of the rigidity matrix to perform dynamic formation control in $\mathbb R^3$ by constructing an appropriately ranked framework. \cite{schiano_rigidity_2016} takes this a step further and applies it to a more complex manifold $\mathbb R^3\times\mathcal S^1$ (which accounts for a single orientation component of agents in $\mathbb R^3$), constructing a formation that is rigid \textit{spatially} and \textit{rotationally} to a single degree. With this method, there is no longer a need to observe subgraphs with the graph. Rather, the rigidity matrix can be constructed using the distance constraints $d_{ij}$ between agents, the rank observed, and the formation planned.
+
+However, the rigidity matrix is still not perfect. The rank condition only shows \textit{minimal rigidity} of a graph. If additional edges are to convert $\mathcal G\to\mathcal G'$ beyond minimal rigidity (such that $|\mathcal E'|>|\mathcal E|$ with $|\mathcal V'|=|\mathcal V|$), then the rank of the associated rigidity matrices will be \textit{equivalent}, as $\mathcal G'$ will contain redundant edges. Therefore, using the rigidity matrix \textit{as is}, there is no way to differentiate between graphs that are \textit{only} minimally rigid versus \textit{globally rigid} \cite{sahebsara_formation_2024}. This is important as minimally rigid graphs can fall into \textit{ambiguous} formations for certain initial agent conditions, which are equivalent but not congruent to our desired formation. Ideally, the formation that we define would \textit{never} fall into ambiguous ``flipped'' state. To tackle this, \cite{sahebsara_formation_2024} proposes ``lifting'' the formation from dimension $d$ to $d+1$, constructing the rigidity matrix in $\mathbb R^{d+1}$ using virtual agent frames in the added dimension, then ``projecting it back down'' to the dimension that is being worked in. Notably, this approach relies on a fact proven by \cite{garamvolgyi_minimally_2023} that states if a graph is \textit{rigid} (even minimally) in dimension $d+1$, then it is \textit{globally rigid} when projected down into the original dimension $d$. In practice, what this means is that to ensure global rigidity of our formation (to avoid \textit{all} ambiguous states), we must add additional edges such that the graph is at least \textit{minimally rigid} in $\mathbb R^{d+1}$. Of course, we can add more edges (up to creating a fully connected/complete graph), but as explained, minimal rigidity is useful to minimize the amount of communication the agents require. So, at a minimum, we must add
+\begin{align}\label{eqn:augmented_edges}
+    |\mathcal E^+|&=(d+1)|\mathcal V|-\frac{(d+1)(d+2)}{2}-\left(d|\mathcal V|-\frac{d(d+1)}{2}\right)=|\mathcal V|-d-1
+\end{align}
+new edges, and then ensure that the rank of the rigidity matrix of the \textit{augmented framework} $F^+=(\mathcal V,\mathcal E+\mathcal E^+,\mathbf x^+)$ (with $\mathbf x^+$ being the agent coordinates with the additional dimension added to the vector) in $\mathbb R^{d+1}$ satisfies (\ref{eqn:R_rank}). If so, then our agents will \textit{always} converge to our desired formation with our new \textit{minimally globally rigid} graph, no matter their initial conditions \cite{garamvolgyi_minimally_2023,sahebsara_formation_2024}!
+
+\section{METHODS}
+\subsection{Double Banana Maxwell Condition Violation}
+As explained, the idea for this project was to ``walk'' through the literature and explore what works, what fails, and how to remedy it. To begin, the ``double banana'' formation was simulated to show that it is \textit{not} rigid even through it obeys Maxwell's condition \cite{maxwell_reciprocal_1870}. The desired double banana formation is provided in Figure \ref{fig:formation_des_3d}. The coordinates $x_i$ for the formation are
+\begin{align}\label{eqn:banana_coords}
+    x_0&=(0,0,0)^T & x_1&=(0,-0.75,1)^T & x_2&=(0.25,-0.5,1)^T & x_3&=(-0.25,-0.5,1)^T\nonumber\\
+    x_4&=(-0.25,0.5,1)^T & x_5&=(0.25,0.5,1)^T & x_6&=(0,0.75,1)^T & x_7&=(0,0,2)^T\,,
+\end{align}
+and initial agent positions $p_i(0)$ (where $p_i(t)$ is the position of agent $i$ at time $t$ in the simulation) were identical to the formation coordinates $p_i(0)=x_i(0)$ except for
+\begin{align}\label{eqn:banana_initial_1}
+    p_2(0)&=(0.25,-0.75,1)^T & p_3(0)&=(-0.25,-0.75,1)^T\,.
+\end{align}
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.4\textwidth]{Figures/formation_des_3d.png}
+    \captionsetup{justification=centering}
+    \caption{Desired framework $F$ for double banana experiments. Solid lines denote original double banana shape edges (18 total), while the dotted line denotes the extra edge added to obtain minimal formation rigidity (for 19 total edges).}
+    \label{fig:formation_des_3d}
+\end{figure}
+
+To demonstrate the flexible nature of the formation, all agents utilized the following distance-based formation controller, which is a weighted combination of the traditional distance-based consensus method and a single-integrator positional controller:
+\begin{align}\label{eqn:controller}
+    \dot p_i(t)=u_i(t)&=\alpha\left[\beta\sum_{j\in\mathcal N_i}\left(\|p_i(t)-p_j(t)\|^2-d_{ij}^2\right)(p_j(t)-p_i(t))\right]+(1-\alpha)\left[\gamma(x^d_i(t)-p_i(t))\right]\,,
+\end{align}
+where $\alpha$ is the controller weighting term between the distance-based formation control and the positional control, $\beta,\gamma$ are control gains for each, respectively, and $x_i^d(t)$ is the desired reference position for agent $i$ in the positional controller. This allows for agents to react to the other agents in the formation while still being pushed to move to specific locations for experimentation. With this controller, nodes $\{0,4,5,6,7\}$ ``held'' their position (as in one of the bananas held the ``correct'' formation position with $x_i^d(t)=x_i$) while the other banana (nodes $\{1,2,3\}$) was rotated using the position controller such that 
+\begin{align}\label{eqn:rotate}
+    x_i^d(t)&=\begin{pmatrix}
+        \cos\theta(t) & -\sin\theta(t) & 0\\\sin\theta(t) & \cos\theta(t) & 0\\0 & 0 & 1
+    \end{pmatrix}x_i\,, & \theta(t)&=\frac{\hat\theta}{2}\left[1-\cos\left(\frac{2\pi t}{T}\right)\right]\,,
+\end{align}
+where $\hat\theta$ is the ``amplitude'' of the final rotation angle $\theta$ and $T$ is the period of rotation.
+
+For the flexing double banana formation, the distance-constraint error was calculated at each simulation step was calculated to observe if the formation was violating its constraints as the one banana rotated relative to the other. The distance-constraint error is given as
+\begin{align}\label{eqn:distance_constraint}
+    E_d(t)&=\left[\frac{1}{|\mathcal E|}\sum_{(i,j)\in\mathcal E}(\|p_j(t)-p_i(t)\|-d_{ij})^2\right]^{1/2}\,.
+\end{align}
+This was repeated for an \textit{actually} minimally rigid double banana formation with the additional dotted crossbeam from Figure \ref{fig:formation_des_3d}, once more forcing the one banana to rotate relative to the other and calculating the distance-constraint error at every time step. Finally, as Maxwell's condition \cite{maxwell_reciprocal_1870} was seen to be insufficient to determine rigidity of the formation, the rigidity matrix (\ref{eqn:R}) and its rank (\ref{eqn:R_rank}) for each double banana was determined, showing that the rigidity matrix \textit{is} sufficient to determine \textit{minimal} rigidity even when Maxwell's condition \cite{maxwell_reciprocal_1870} fails.
+
+\subsection{Ambiguous Rigidity Matrix Rank}
+Continuing with the double banana formation from Figure \ref{fig:formation_des_3d}, even though the addition of the extra ``crossbeam'' ensures rigidity as seen by the rank of the rigidity matrix, the rigidity matrix is no longer full row rank ($|\mathcal E'|=19,\rank(R(\mathbf x))=18$), and so because of the redundant edge, there is no guarantee that this rigidity is \textit{global} or \textit{minimal}, as in, there may be initial agent configurations such that an ambiguous formation is realized. To show this, two more experiments were performed, one with the initial conditions from (\ref{eqn:banana_initial_1}), and the other with initial conditions
+\begin{align}\label{eqn:banana_initial_2}
+    p_2'(0)&=(-0.25,-0.75,1)^T & p_3'(0)&=(0.25,-0.75,1)^T\,,
+\end{align}
+which simply swaps the initial positions of agents 2 and 3 from (\ref{eqn:banana_initial_1}). The rotational control (\ref{eqn:rotate}) for the banana consisting of nodes $\{1,2,3\}$ was removed such that they would find the configuration that satisfies the formation relative to the other agents. As before, the distance-constraint error (\ref{eqn:distance_constraint}) was computed at each simulation step for both initial conditions. It was discovered that indeed an ambiguous configuration that satisfies the distance constraints was found from (\ref{eqn:banana_initial_2}), showing that this formation is only minimally rigid, despite the redundant edge and non-full row rank nature of the rigidity matrix.
+
+\subsection{Minimally Global Formation Rigidity}
+Following the work of \cite{sahebsara_formation_2024}, a new formation in $\mathbb R^2$ was constructed to test the idea of ``elevating'' the formation into dimension $d+1$ to ensure minimal \textit{global} rigidity of a formation, which can be used to remove the ambiguous configuration found in the double banana experiment from (\ref{eqn:banana_initial_2}). The desired planar formation is provided in Figure \ref{fig:formation_des_2d}. The coordinates $x_i$ for the formation are
+\begin{align}\label{eqn:planar_coords}
+    x_0&=(-0.5,0)^T & x_1&=(0.5,0)^T & x_2&=(-0.5,1)^T\nonumber\\
+    x_3&=(0.5,1)^T & x_4&=(0,1.5)^T\,,
+\end{align}
+and initial agent positions for experiments were
+\begin{align}\label{eqn:planar_initial}
+    p_0(0)&=(0,0.5)^T & p_1(0)&=(0,-0.5)^T & p_2(0)&=(-0.5,0)^T\nonumber\\
+    p_3(0)&=(0.5,0)^T & p_4(0)&=(0,0)^T\,,
+\end{align}
+chosen specifically to ensure that the formation, when only minimally rigid, \textit{would} move to the ambiguous configuration.
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.35\textwidth]{Figures/formation_des_2d.png}
+    \captionsetup{justification=centering}
+    \caption{Desired framework $F$ for minimal global rigidity experiments. Solid lines denote minimally rigid edges that are shared across bot trials (7 total), while the dotted line denotes the extra edges added to obtain minimal global rigidity (for 9 total edges).}
+    \label{fig:formation_des_2d}
+\end{figure}
+
+Two graphs were constructed from Figure \ref{fig:formation_des_2d}, one with only the 7 solid edges (minimally rigid) and one with \textit{all} edges (minimally globally rigid), including the 2 dotted that were added from the results in (\ref{eqn:augmented_edges}). From the initial conditions in (\ref{eqn:planar_initial}), the agents were controlled with (\ref{eqn:controller}) with $\alpha=1$ (removing any positional control), and the distance-constraint error (\ref{eqn:distance_constraint}) was calculated at every simulation step. Additionally, the $d=2$ rigidity matrix (\ref{eqn:R}) was calculated for both cases, and the rank observed. Then, to prove \textit{minimal global rigidity} for the formation with the additional edges, the formation was ``elevated'' into $\mathbb R^3$ such that agents 0 and 1 had vertically shifted frames, with new coordinates from (\ref{eqn:planar_coords}) becoming
+\begin{align}\label{eqn:planar_shifted}
+    x_0^+&=(-0.5,0,1)^T & x_1^+&=(0.5,0,2)^T & x_2^+&=(-0.5,1,0)^T\nonumber\\
+    x_3^+&=(0.5,1,0)^T & x_4^+&=(0,1.5,0)^T\,.
+\end{align}
+The augmented rigidity matrix (\ref{eqn:R}) and rank (\ref{eqn:R_rank}) for the new framework $F^+$ was computed to observe \textit{minimal} rigidity in $\mathbb R^3$, thus proving minimal \textit{global} rigidity of the framework in $\mathbb R^2$, according to \cite{garamvolgyi_minimally_2023,sahebsara_formation_2024}, and ensuring that the correct \textit{congruent} configuration to Figure \ref{fig:formation_des_2d} is reached, rather than the ambiguous one.
+
+\section{RESULTS}
+\subsection{Double Banana Results}
+The ``flexed''/rotated formations for the double banana formation are given in Figure \ref{fig:banana_flex} for both the standard 18-edge framework and the minimally rigid 19-edge framework. For the initial, ``flexed'', and final simulated agent configurations, as well as the $xy$-plane agent trajectory plots, refer to Appendix \ref{app:figures_banana}. While both show the secondary banana rotated to the same location relative to the other, one has the crossbeam while the other does not. To demonstrate the intrinsic rotational DOF within the double banana formation that violates Maxwell's condition \cite{maxwell_reciprocal_1870} even with $|\mathcal E|=18$ and that the crossbeam actually ``stretches'' when $|\mathcal E'|=19$, thus violating the distance constraints of the formation, Figure \ref{fig:constraint_error_flex} shows the computed distance-error constraint (\ref{eqn:distance_constraint}) for both trials. As seen, in the minimally rigid framework ($|\mathcal E'|=19$), when the banana is \textit{forced} to rotate using the positional controller (\ref{eqn:controller}), the distance constraint of the added crossbeam \textit{is} violated, thus increasing the area periodically as the banana rotates to and from the desired formation condition. Meanwhile, the standard double banana formation does \textit{not} violate any distance constraints, even with the rotation of the banana.
+
+The shape and rank of the rigidity matrix for each framework are:
+\begin{align}\label{eqn:banana_rank}
+    F&=(\mathcal V,\mathcal E,\mathbf x) & F'&=(\mathcal V,\mathcal E',\mathbf x)\nonumber\\
+    R(\mathbf x)&\in\mathbb R^{18\times3(8)} & R'(\mathbf x)&\in\mathbb R^{19\times3(8)}\nonumber\\
+    \rank(R(\mathbf x))&=17 & \rank(R'(\mathbf x))&=18\,,
+\end{align}
+which shows that for $|V|=8$ agents ($\rank(R(\mathbf x))=3|\mathcal V|-6=18$ for rigidity from (\ref{eqn:R_rank})), the double banana is not rigid, but adding the additional crossbeam does create the rigidity. Therefore, the rigidity matrix \textit{is} a sufficient condition for testing rigidity (more generalizable than Maxwell's condition \cite{maxwell_reciprocal_1870} or Laman's theorem \cite{laman_graphs_1970}), even in $\mathbb R^3$. However, the rigid framework $F'$ has $|\mathcal E'|=19$, while its rank is 18, showing that $R'(\mathbf x)$ is not full rank, and showing that the number of edges in a formation does not necessarily correspond to the rank of the rigidity matrix, and that any additional edges will be redundant for minimal rigidity.
+
+\begin{figure}[htb]
+    \centering
+    \begin{subfigure}[t]{0.4\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_mid_3d_m1_n.png}
+        \captionsetup{justification=centering}
+        \caption{Flexed configuration for $|\mathcal E|=18$ double banana formation.}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.4\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_mid_3d_m1_r.png}
+        \captionsetup{justification=centering}
+        \caption{Flexed configuration for $|\mathcal E'|=19$ minimally rigid double banana formation.}
+        % \label{fig:}
+    \end{subfigure}
+    \captionsetup{justification=centering}
+    \caption{Flexed double banana formations for both the 18-edge standard formation that violates Maxwell's condition \cite{maxwell_reciprocal_1870} and the 19-edge remedied minimally rigid formation.}
+    \label{fig:banana_flex}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{Figures/constraint_error_3d_m1.png}
+    \captionsetup{justification=centering}
+    \caption{Double banana distance-constraint error for both the 18-edge standard formation that violates Maxwell's condition \cite{maxwell_reciprocal_1870} and the 19-edge remedied minimally rigid formation.}
+    \label{fig:constraint_error_flex}
+\end{figure}
+
+The final configurations for the non-rotated 19-edge double banana formation beginning with initial conditions (\ref{eqn:banana_initial_1}) and (\ref{eqn:banana_initial_2}) are given in Figure \ref{fig:banana_amb}. For the initial, intermediate, and final simulated agent configurations, as well as the $xy$-plane agent trajectory plots, refer to Appendix \ref{app:figures_banana}. As seen, the resulting final achieved formation is \textit{different} across both initial conditions! To show that both final agent configurations \textit{are} indeed valid solutions to the distance constraints for the formation, Figure \ref{fig:constraint_error_amb} shows the calculated distance-constraint error (\ref{eqn:distance_constraint}) in both simulations. As seen, the distance-constraint error converges to $\sim0$ in both cases. The ambiguity that occurred was a ``flip'' error caused by agents 1 and 3 ``flipping'' over the line connecting agents 2 and 4. While agent 2 settles in its correct position according to Figure \ref{fig:formation_des_3d}, agents 1 and 3 are simply on the wrong side of it, with no way of knowing! This is despite the fact that the rigidity matrix rank of this formation, given by (\ref{eqn:banana_rank}), shows that the formation is rigid. Therefore, the rank of the rigidity matrix, while sufficient to show minimal rigidity for a $\mathbb R^3$ formation, is \textit{not} sufficient for determining if the formation will converge to a congruent solution or an ambiguous one. More work needs to be done.
+
+\begin{figure}[htb]
+    \centering
+    \begin{subfigure}[t]{0.4\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_end_3d_m0_r.png}
+        \captionsetup{justification=centering}
+        \caption{Final \textit{ambiguous} configuration for Figure \ref{fig:formation_des_3d} $|\mathcal E'|=19$ double banana formation from (\ref{eqn:banana_initial_2}).}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.4\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_end_3d_m0_n.png}
+        \captionsetup{justification=centering}
+        \caption{Final \textit{congruent} configuration for Figure \ref{fig:formation_des_3d} $|\mathcal E'|=19$ double banana formation from (\ref{eqn:banana_initial_1}).}
+        % \label{fig:}
+    \end{subfigure}
+    \captionsetup{justification=centering}
+    \caption{Final \textit{ambiguous} and \textit{congruent} 19-edge minimally rigid double banana formation from two different initial agent positions.}
+    \label{fig:banana_amb}
+\end{figure}
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.5\textwidth]{Figures/constraint_error_3d_m0.png}
+    \captionsetup{justification=centering}
+    \caption{Double banana distance-constraint error for 19-edge minimally rigid formation for both \textit{ambiguous} convergence and \textit{congruent} convergence.}
+    \label{fig:constraint_error_amb}
+\end{figure}
+
+\subsection{Planar Formation Results}
+The final configurations for the $d=2$ desired planar formation from Figure \ref{fig:formation_des_2d} for both the minimally rigid graph $|\mathcal E|=7$ and minimally \textit{globally} rigid graph ($|\mathcal E'|=|\mathcal E+\mathcal E^+|=9$) are given in Figure \ref{fig:planar_amb}. For initial, intermediate, and final simulated agent configurations, as well as the $xy$-plane agent trajectory plots, refer to Appendix \ref{app:figures_planar}. As seen, the two configurations are \textit{not} equivalent. While it may be difficult to see from the image, in the \textit{ambiguous} state, agent 4 was ``flipped'' over the edge connecting agents 2 and 3, while agent 0 was ``flipped'' over the edge connecting agents 1 and 3. To show that these are both valid configurations respective to their given formations distance constraints, Figure \ref{fig:constraint_error_planar} shows the distance-constraint error in each case. Both converge to an error $\sim0$, even if the $|\mathcal E|=7$ minimally rigid graph converges to an ambiguous solution. However, the addition of the $|\mathcal E^+|=2$ graph edges caused the agents to converge to the desired congruent solution, even from the same initial conditions.
+
+\begin{figure}[htb]
+    \centering
+    \begin{subfigure}[t]{0.4\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_end_2d_m0_n.png}
+        \captionsetup{justification=centering}
+        \caption{Final \textit{ambiguous} configuration for Figure \ref{fig:formation_des_3d} $|\mathcal E|=7$ planar formation from (\ref{eqn:planar_initial}).}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.4\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_end_2d_m0_r.png}
+        \captionsetup{justification=centering}
+        \caption{Final \textit{congruent} configuration for Figure \ref{fig:formation_des_2d} $|\mathcal E'|=|\mathcal E+\mathcal E^+|=9$ planar formation from (\ref{eqn:planar_initial}).}
+        % \label{fig:}
+    \end{subfigure}\\
+    \captionsetup{justification=centering}
+    \caption{Final planar configuration for both the 7-edge minimally rigid formation and 9-edge minimally \textit{globally} rigid formation from same initial agent positions.}
+    \label{fig:planar_amb}
+\end{figure}
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.5\textwidth]{Figures/constraint_error_2d_m0.png}
+    \captionsetup{justification=centering}
+    \caption{Planar distance-constraint error for 7-edge minimally rigid formation, resulting in \textit{ambiguous} error, and 9-edge minimally \textit{globally} rigid formation, resulting in \textit{congruent} result.}
+    \label{fig:constraint_error_planar}
+\end{figure}
+
+\FloatBarrier
+To demonstrate that the augmented formation with the 2 additional edges will \textit{always} converge to a congruent formation, first, the \textit{unaugmented} rigidity matrices were constructed for both frameworks, with rank given as:
+\begin{align}\label{eqn:planar_rank}
+    F&=(\mathcal V,\mathcal E,\mathbf x) & F'&=(\mathcal V,\mathcal E+\mathcal E^+,\mathbf x)\nonumber\\
+    R(\mathbf x)&\in\mathbb R^{7\times2(5)} & R'(\mathbf x)&\in\mathbb R^{9\times2(5)}\nonumber\\
+    \rank(R(\mathbf x))&=7 & \rank(R'(\mathbf x))&=7\,.
+\end{align}
+As seen, the addition of the 2 edges did \textit{not} improve the rank of the rigidity matrix, and so while both \textit{are} rigid according to (\ref{eqn:R_rank}), there is no way to distinguish between them. However, if we instead \textit{augment} the framework by lifting it from $\mathbb R^2\to\mathbb R^3$ using $\mathbf x^+$, we can calculate the \textit{new} rank of the 9-edge configuration \textit{with respect to $d=3$} as
+\begin{align}\label{eqn:planar_rank_aug}
+    F^+&=(\mathcal V,\mathcal E+\mathcal E^+,\mathbf x^+)\\
+    R^+(\mathbf x^+)&\in\mathbb R^{9\times3(5)}\\
+    \rank(R(\mathbf x^+))&=9\,,
+\end{align}
+which, according to (\ref{eqn:R_rank}), \textit{is} rigid in $\mathbb R^3$, so, according to the theorem by \cite{garamvolgyi_minimally_2023}, since our formation is rigid in dimension $d+1$, it is \textit{globally} rigid in dimension $d$. Not only that, since $|\mathcal E+\mathcal E^+|=\rank(R^+(\mathbf x^+))=(d+1)|\mathcal V|-\frac{(d+1)(d+2)}{2}=9$, the system is \textit{minimally} rigid in dimension $d+1$, so it is \textit{minimally} globally rigid in dimension $d$, meaning that we added the minimal number of additional communication channels between the agents that guarantees convergence to the congruent formation for \textit{any} valid initial positions \cite{sahebsara_formation_2024}.
+
+\section{DISCUSSION}
+In this project, the goal was to take a ``walk'' through distance-based formation literature to explore how the concepts of rigidity generalize from what was discussed in $\mathbb R^2$ and what additional structure is needed to define rigidity in dimensions $d>2$, as well as what additional structure is needed to solve flip ambiguities for minimally rigid formations. In distance-based formation control, it is trivial to construct a graph that is rigid such that agents configure themselves in the correct formation: just create a fully connected/complete graph. The overwhelming restriction of DOFs allows only one possible solution. However, in multi-agent systems, this creates a lot of \textit{redundant} communication between agents that is not needed, so in many cases it is best to have the \textit{minimal} number of communication channels to achieve the desired result, reducing the hardware overhead, chance of errors, etc. Therefore, as explored by this project and \cite{sahebsara_formation_2024}, the idea of \textit{minimally globally} rigid graphs is appealing, which can be guaranteed by constructing a minimally rigid graph in dimension $d+1$ for use in dimension $d$.
+
+There are several limitations to what was explored in this project. To begin, it suffers from the same issue as was discussed for planar formations in class: orientation is not accounted for. However, it seems that according to \cite{schiano_rigidity_2016}, rigidity matrix methods are sufficient for accounting for orientation of agents. Additionally, all formations in this project were static, but, as the literature suggests (and as was explored in homework), rigid formations can easily be added to motion planners \cite{zhang_dynamic_2015,schiano_rigidity_2016}. One area where these methods may fail is in a dynamically changing \textit{graph}, where the actual edge connections change over time. In that case, it is possible that rigidity could be lost with edges, and so the formation falls away from convergence, but so long as \textit{minimal global} rigidity is restored afterwards, the agents are always guaranteed to return to formation.
+
+Much work can continue to be built upon with this project. As stated through the limitations, it does not account for agent orientation or motion planning, which are two natural next steps. Another obvious direction to take the project is to return to the double banana and apply minimal global rigidity to it. To guarantee avoiding the ambiguity issue that was discovered, we would need to add at least $|\mathcal V|-d-1=4$ (\ref{eqn:augmented_edges}) non-redundant edges to the graph. What was surprising while researching this project was that even though rigidity matrix approaches were introduced to multi-agent systems in 2002 \cite{eren_framework_2002} (as far as I can tell), that many literature results still do not rely on them for formation control (\cite{simroth_banana_2016,bayezit_distributed_2013}). However, there is still much exploration that can be done in this space, and this is only a first dip into the world of theoretical formation control.
+
+%%%%% REFERENCES
+\clearpage
+\printbibliography[title={\textbf{REFERENCES}}]
+
+\clearpage
+\section*{AI STATEMENT}
+I did not use AI for this assignment outside of the AI summary that Google provides when searching something up, which was all related to how to implement something in Python (e.g., how to plot a line between two points in Python, etc.).
+
+%%%% APPENDIX
+\appendix\appendixpagenumbering
+\section{FIGURES}\label{app:figures}
+\subsection{Double Banana Results}\label{app:figures_banana}
+\begin{figure}[htb]
+    \centering
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_start_3d_m1_n.png}
+        \captionsetup{justification=centering}
+        \caption{Initial configuration for $|\mathcal E|=18$ double banana formation.}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_mid_3d_m1_n.png}
+        \captionsetup{justification=centering}
+        \caption{Flexed configuration for $|\mathcal E|=18$ double banana formation.}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_end_3d_m1_n.png}
+        \captionsetup{justification=centering}
+        \caption{Final configuration for $|\mathcal E|=18$ double banana formation.}
+        % \label{fig:}
+    \end{subfigure}\\
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_start_3d_m1_r.png}
+        \captionsetup{justification=centering}
+        \caption{Initial configuration for $|\mathcal E'|=19$ minimally rigid double banana formation.}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_mid_3d_m1_r.png}
+        \captionsetup{justification=centering}
+        \caption{Flexed configuration for $|\mathcal E'|=19$ minimally rigid double banana formation.}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_end_3d_m1_r.png}
+        \captionsetup{justification=centering}
+        \caption{Final configuration for $|\mathcal E'|=19$ minimally rigid double banana formation.}
+        % \label{fig:}
+    \end{subfigure}\\
+    \captionsetup{justification=centering}
+    \caption{Double banana configuration progression for both the 18-edge standard formation that violates Maxwell's condition \cite{maxwell_reciprocal_1870} and the 19-edge remedied minimally rigid formation.}
+    \label{fig:banana_progression_flex}
+\end{figure}
+
+\begin{figure}[htb]
+    \centering
+    \begin{subfigure}[t]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/xy_trajectory_3d_m1_n.png}
+        \captionsetup{justification=centering}
+        \caption{$xy$-plane trajectory for $|\mathcal E|=18$ double banana formation.}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/xy_trajectory_3d_m1_r.png}
+        \captionsetup{justification=centering}
+        \caption{$xy$-plane trajectory for $|\mathcal E'|=19$ double banana formation.}
+        % \label{fig:}
+    \end{subfigure}
+    \captionsetup{justification=centering}
+    \caption{Double banana configuration $xy$-plane trajectories for both the 18-edge standard formation that violates Maxwell's condition \cite{maxwell_reciprocal_1870} and the 19-edge minimally rigid formation.}
+    \label{fig:banana_traj_flex}
+\end{figure}
+
+\begin{figure}[htb]
+    \centering
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_start_3d_m0_r.png}
+        \captionsetup{justification=centering}
+        \caption{Initial configuration for Figure \ref{fig:formation_des_3d} $|\mathcal E'|=19$ double banana formation from (\ref{eqn:banana_initial_2}).}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_mid_3d_m0_r.png}
+        \captionsetup{justification=centering}
+        \caption{Intermediate configuration for Figure \ref{fig:formation_des_3d} $|\mathcal E'|=19$ double banana formation from (\ref{eqn:banana_initial_2}).}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_end_3d_m0_r.png}
+        \captionsetup{justification=centering}
+        \caption{Final \textit{ambiguous} configuration for Figure \ref{fig:formation_des_3d} $|\mathcal E'|=19$ double banana formation from (\ref{eqn:banana_initial_2}).}
+        % \label{fig:}
+    \end{subfigure}\\
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_start_3d_m0_n.png}
+        \captionsetup{justification=centering}
+        \caption{Initial configuration for Figure \ref{fig:formation_des_3d} $|\mathcal E'|=19$ double banana formation from (\ref{eqn:banana_initial_1}).}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_mid_3d_m0_n.png}
+        \captionsetup{justification=centering}
+        \caption{Intermediate configuration for Figure \ref{fig:formation_des_3d} $|\mathcal E'|=19$ double banana formation from (\ref{eqn:banana_initial_1}).}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_end_3d_m0_n.png}
+        \captionsetup{justification=centering}
+        \caption{Final \textit{congruent} configuration for Figure \ref{fig:formation_des_3d} $|\mathcal E'|=19$ double banana formation from (\ref{eqn:banana_initial_1}).}
+        % \label{fig:}
+    \end{subfigure}\\
+    \captionsetup{justification=centering}
+    \caption{Double banana configuration progression for both the 18-edge standard formation that violates Maxwell's condition \cite{maxwell_reciprocal_1870} and the 19-edge remedied minimally rigid formation.}
+    \label{fig:banana_progression_amb}
+\end{figure}
+
+\begin{figure}[htb]
+    \centering
+    \begin{subfigure}[t]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/xy_trajectory_3d_m0_r.png}
+        \captionsetup{justification=centering}
+        \caption{$xy$-plane trajectory for $|\mathcal E'|=19$ double banana \textit{ambiguous} formation convergence.}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/xy_trajectory_3d_m0_n.png}
+        \captionsetup{justification=centering}
+        \caption{$xy$-plane trajectory for $|\mathcal E'|=19$ double banana \textit{congruent} formation convergence.}
+        % \label{fig:}
+    \end{subfigure}
+    \captionsetup{justification=centering}
+    \caption{Double banana configuration $xy$-plane trajectories for 19-edge minimally rigid formation from initial conditions (\ref{eqn:banana_initial_2}) and (\ref{eqn:banana_initial_1}), showing \textit{ambiguous} convergence and \textit{congruent} convergence to desired formation, despite formation rigidity.}
+    \label{fig:banana_traj_amb}
+\end{figure}
+
+\clearpage
+\subsection{Planar Formation Results}\label{app:figures_planar}
+\begin{figure}[htb]
+    \centering
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_start_2d_m0_n.png}
+        \captionsetup{justification=centering}
+        \caption{Initial configuration for Figure \ref{fig:formation_des_2d} $|\mathcal E|=7$ planar formation from (\ref{eqn:planar_initial}).}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_mid_2d_m0_n.png}
+        \captionsetup{justification=centering}
+        \caption{Intermediate configuration for Figure \ref{fig:formation_des_2d} $|\mathcal E|=7$ planar formation from (\ref{eqn:planar_initial}).}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_end_2d_m0_n.png}
+        \captionsetup{justification=centering}
+        \caption{Final \textit{ambiguous} configuration for Figure \ref{fig:formation_des_3d} $|\mathcal E|=7$ planar formation from (\ref{eqn:planar_initial}).}
+        % \label{fig:}
+    \end{subfigure}\\
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_start_2d_m0_r.png}
+        \captionsetup{justification=centering}
+        \caption{Initial configuration for Figure \ref{fig:formation_des_2d} $|\mathcal E'|=|\mathcal E+\mathcal E^+|=9$ planar formation from (\ref{eqn:planar_initial}).}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_mid_2d_m0_r.png}
+        \captionsetup{justification=centering}
+        \caption{Intermediate configuration for Figure \ref{fig:formation_des_2d} $|\mathcal E'|=|\mathcal E+\mathcal E^+|=9$ planar formation from (\ref{eqn:planar_initial}).}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/formation_end_2d_m0_r.png}
+        \captionsetup{justification=centering}
+        \caption{Final \textit{congruent} configuration for Figure \ref{fig:formation_des_2d} $|\mathcal E'|=|\mathcal E+\mathcal E^+|=9$ planar formation from (\ref{eqn:planar_initial}).}
+        % \label{fig:}
+    \end{subfigure}\\
+    \captionsetup{justification=centering}
+    \caption{Planar configuration progression for both the 7-edge minimally rigid formation and 9-edge minimally \textit{globally} rigid formation from same initial agent positions.}
+    \label{fig:planar_progression}
+\end{figure}
+
+\begin{figure}[htb]
+    \centering
+    \begin{subfigure}[t]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/xy_trajectory_2d_m0_n.png}
+        \captionsetup{justification=centering}
+        \caption{$xy$-plane trajectory for $|\mathcal E|=7$ planar \textit{ambiguous} formation convergence.}
+        % \label{fig:}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Figures/xy_trajectory_2d_m0_r.png}
+        \captionsetup{justification=centering}
+        \caption{$xy$-plane trajectory for $|\mathcal E'|=|\mathcal E+\mathcal E^+|=9$ planar \textit{congruent} formation convergence.}
+        % \label{fig:}
+    \end{subfigure}
+    \captionsetup{justification=centering}
+    \caption{Planar configuration $xy$-plane trajectories for both 7-edge minimally rigid formation and 9-edge minimally globally rigid formation from initial conditions (\ref{eqn:planar_initial}).}
+    \label{fig:planar_traj}
+\end{figure}
+
+\clearpage
+\section{CODE}\label{app:code}
+\subsection{Graph Construction Code}
+\begin{minted}[fontsize=\footnotesize, breaklines]{python}
+##### GRAPH ADJACENCY FUNCTION (generates graph adjacency matrix for given communication list)
+def GraphAdjacency(comms: tuple) -> np.ndarray:
+    # print(f'\n=====CREATING ADJACENCY MATRIX=====')
+
+    # initializing matrix
+    N = len(comms) # number of robots
+    A = np.zeros((N, N)) # zero array
+
+    # construct adjacency
+    for robot_idx, comm_list in enumerate(comms): # for every robot's communication list
+        A[robot_idx, comm_list] = 1 # set all indices to 1 for each communication neighbor
+
+    # return A
+    return A
+
+##### GRAPH WEIGHTS FUNCTION (generates graph distance weights for communication list and given positions)
+def GraphWeight(comms: tuple, positions: np.ndarray) -> np.ndarray:
+    print(f'\n=====CREATING WEIGHT MATRIX=====')
+
+    # input validation
+    assert len(comms) == np.shape(positions)[0], 'Communication list and positions do not have the same length!'
+
+    # initializing matrix
+    N, _ = np.shape(positions) # number of robots
+    W = np.zeros((N, N)) # zero array
+
+    # creating adjacency matrix
+    A = GraphAdjacency(comms=comms)
+
+    # create weight matrix
+    for robot_idx in range(N): # for each robot
+        for neighbor_idx in range(robot_idx + 1, N): # for each other robot beyond it
+            if A[robot_idx,neighbor_idx] != 0: # if there is an edge
+                distance = np.linalg.norm(positions[robot_idx,:] - positions[neighbor_idx,:]) # find distance between positions
+
+                # update weight matrix elements (symmetrical)
+                W[robot_idx,neighbor_idx] = distance
+                W[neighbor_idx,robot_idx] = distance
+
+    # return W
+    return W
+
+##### GRAPH RIGIDITY FUNCTION (inputs communication list and desired positions and returns rigidity matrix and rank)
+def GraphRigidity(comms: tuple, positions: np.ndarray) -> tuple[np.ndarray, float]:
+    print(f'\n=====CREATING RIGIDITY MATRIX=====')
+
+    # input validation
+    assert len(comms) == np.shape(positions)[0], 'Communication list and positions do not have the same length!'
+
+    # finding number of robots and dimension of problem
+    N, dim = np.shape(positions)
+
+    # create adjacency matrix and find number of edges
+    A = GraphAdjacency(comms=comms) # gives 1 where there is an edge between nodes
+    # E = int(np.sum(A) / 2) # sum all 1s and divide by 2 for double counting
+
+    # create rigidity matrix
+    R = [] # empty array
+    for robot_idx in range(N): # for each robot
+        for neighbor_idx in range(robot_idx + 1, N): # for each other robot beyond it
+            if A[robot_idx,neighbor_idx] != 0: # if there is an edge
+                R_row = np.zeros(dim * N) # create row of all 0s
+
+                diff = positions[robot_idx,:] - positions[neighbor_idx,:] # find distance between positions
+
+                # update row elements
+                R_row[dim * robot_idx:dim * robot_idx + dim] = diff
+                R_row[dim * neighbor_idx:dim * neighbor_idx + dim] = -diff
+
+                R.append(R_row) # append to final rigidity matrix
+
+    R = np.array(R) # transform into an array
+    rank = np.linalg.matrix_rank(R) # find rank
+
+    # return results
+    return R, rank
+
+##### AUGMENTED RIGIDTY GRAPH FUNCTION (inputs communication list and desired augmented positions and returns rigidty matrix)
+def GraphAugRigidity(comms: tuple, positions: np.ndarray, augments: np.ndarray) -> tuple[np.ndarray, float]:
+    print(f'\n=====CREATING AUGMENTED RIGIDITY MATRIX=====')
+
+    # augmenting the positions with higher dimensional offsets
+    aug_positions = np.column_stack((positions, augments)) # add higher dimension to positions
+
+    # computing augmented rigidity
+    return GraphRigidity(comms=comms, positions=aug_positions)
+\end{minted}
+
+\clearpage
+\subsection{Agent Control Code}
+\begin{minted}[fontsize=\footnotesize, breaklines]{python}
+##### SINGLE-INTEGRATOR VELOCITY SATURATION FUNCTION (saturates control inputs to threshold)
+def ControlSISaturate(velocities: np.ndarray) -> np.ndarray:
+    # print(f'\n=====SATURATING CONTROL VELOCITIES=====')
+
+    # find robots that violate speed threshhold
+    if velocities.ndim == 2: speeds = np.linalg.norm(velocities, axis=1) # speeds of each robot
+    else: speeds = np.linalg.norm(velocities) # speed of singular robot
+    saturate_idx = np.nonzero(np.array([(speeds > config.velocity_limit)]))[1] # index of all robots too fast
+
+    # apply saturation
+    if np.size(saturate_idx) > 0: # if there are saturation indices
+        for idx in saturate_idx:
+            if velocities.ndim == 2: velocities[idx,:] *= config.velocity_limit / speeds[idx] # reduce the speed so norm is within limit
+            else: velocities[idx] *= config.velocity_limit / speeds
+
+    # return new velocities
+    return velocities
+
+##### SINGLE-INTEGRATOR VELOCITY CONTROL FUNCTION (inputs current poses of all agents and weight matrix and returns velocity commands)
+def ControlSIVelocity(poses: np.ndarray, W: np.ndarray) -> np.ndarray:
+    # print(f'\n=====CALCULATING CONTROL VELOCITIES=====')
+
+    # initializing velocities
+    N, dims = np.shape(poses) # number of robots and problem dimensions
+    velocities = np.zeros((N, dims)) # initially zero velocities
+
+    # calculate control velocities
+    for robot_idx in range(N): # for each robot
+        for neighbor_idx in range(N): # for each other robot
+            distance = np.linalg.norm(poses[robot_idx,:] - poses[neighbor_idx,:]) # find distance between robots
+
+            velocities[robot_idx,:] += config.formation_gain * (W[robot_idx,neighbor_idx] != 0) * (distance ** 2 - W[robot_idx,neighbor_idx] ** 2) * (poses[neighbor_idx,:] - poses[robot_idx,:]) # update velocity command
+
+    # return velocity control commands
+    return velocities
+
+##### SINGLE-INTEGRATOR POSITION TRACKING CONTROL FUNCTION (inputs desired agent index, poses, and desired position and return velocity command for it)
+def ControlSIPosition(idx: int, poses: np.ndarray, position: np.ndarray) -> np.ndarray:
+    # print(f'\n=====CALCULATING POSITION TRACKING CONTROL=====')
+
+    # calculate control velocity
+    velocity = -config.position_gain * (poses[idx,:] - position)
+
+    # return velocity control commands
+    return velocity
+
+##### SINGLE-INTERATOR TOTAL VELOCITY CONTROL FUNCTION (returns final mixed velocity commands from poses and desired positions)
+def ControlSITotal(poses: np.ndarray, rotate_idx: tuple, hold_idx: tuple, desired_positions: list, W: np.ndarray) -> np.ndarray:
+    # print(f'\n=====CALCULATING TOTAL VELOCITY CONTROL=====')
+
+    # initialize with formation control velocities
+    velocities = ControlSIVelocity(poses=poses, W=W)
+
+    # add position control velocities
+    position_idx = [ele[0] for ele in desired_positions] # extract all indices
+    for num, idx in enumerate(position_idx): # for each agent
+        if idx in rotate_idx and config.args.move == 1:
+            velocities[idx,:] = config.control_gains[0] * velocities[idx,:] + config.control_gains[1] * ControlSIPosition(idx=idx, poses=poses, position=desired_positions[num][1])
+        
+        if idx in hold_idx:
+            velocities[idx,:] = config.control_gains[0] * velocities[idx,:] + config.control_gains[1] * ControlSIPosition(idx=idx, poses=poses, position=desired_positions[num][1])
+
+    # apply velocity saturation (use config np.inf to remove)
+    velocities = ControlSISaturate(velocities=velocities)
+
+    # return final velocities
+    return velocities
+\end{minted}
+
+\clearpage
+\subsection{Simulation Code}
+\begin{minted}[fontsize=\footnotesize, breaklines]{python}
+##### SIMULATION DESIRED POSITION FUNCTIONS (returns desired positions for given time step)
+def SimPositions(positions: np.ndarray, rotate_idx: tuple, hold_idx: tuple, step: int) -> list[int, np.ndarray]:
+    # print(f'\n=====FINDING DESIRED POSITIONS=====')
+
+    # input validation
+    assert set(rotate_idx).isdisjoint(hold_idx), 'Overlapping position control indices! Check config tuples.'
+
+    # initialize positions array
+    desired_positions = [] # initially empty
+
+    # parse through indices indices
+    for idx in rotate_idx + hold_idx: # for each position rotation index
+        pos = np.copy(positions[idx,:])
+        if idx in rotate_idx and config.args.move == 1: # if rotating agent
+            ang = config.flex_angle / 2 * (1 - np.cos(2 * np.pi / config.flex_period * step * config.sim_time_step))
+            pos[:2] = np.array([[np.cos(ang), -np.sin(ang)], [np.sin(ang), np.cos(ang)]]) @ pos[:2] # rotate the banana about z axis hinge
+        
+        if idx in hold_idx: # if holding agent
+            pass
+
+        desired_positions.append([idx, pos])
+
+    # return final array
+    return desired_positions
+
+##### SIMULATION RUN FUNCTION (runs the simulation for given communication network, desired positions, and initial poses, returns logs)
+def SimRun(comms: tuple, positions: np.ndarray, initial_poses: np.ndarray, rotate_idx: tuple, hold_idx: tuple) -> tuple[np.ndarray, np.ndarray]:
+    print(f'\n=====RUNNING SIMULATION=====')
+
+    # calculating simulation properties
+    W = GraphWeight(comms=comms, positions=positions) # graph weight matrix
+
+    # initial parameters and data logs
+    t = 0 # initial time
+    poses = np.copy(initial_poses) # initial poses
+
+    t_log = [t]
+    poses_log = [np.copy(poses)]
+
+    # running sim
+    for step in range(config.sim_iterations): # for each simulation step
+        # calculate new desired positions
+        desired_positions = SimPositions(positions=positions, rotate_idx=rotate_idx, hold_idx=hold_idx, step=step)
+
+        # determine control input for current step
+        velocities = ControlSITotal(poses=poses, rotate_idx=rotate_idx, hold_idx=hold_idx, desired_positions=desired_positions, W=W)
+
+        # update parameters
+        t += config.sim_time_step
+        poses += velocities * config.sim_time_step
+
+        # update logged data
+        t_log.append(t)
+        poses_log.append(np.copy(poses))
+
+    # reshape all logged data and convert to arrays
+    t_log = np.array(t_log) # (steps,) array
+    poses_log = np.stack(poses_log, axis=2) # (N,dims,steps) array
+
+    # return data
+    return t_log, poses_log
+\end{minted}
+
+\end{document}
